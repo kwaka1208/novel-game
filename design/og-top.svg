@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- トップページ(ゲーム選択)のOGP画像の元データ。直したら tools/export-images.cjs で og-top.png を書き出す。左右の絵は index.html と同じ -->
+  <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1d4a52"/><stop offset=".6" stop-color="#5f8788"/><stop offset="1" stop-color="#e3a58f"/></linearGradient>
+        <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#b98579"/><stop offset=".25" stop-color="#3f6a6e"/><stop offset="1" stop-color="#123238"/></linearGradient>
+      
+        <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#2a2f52"/><stop offset=".6" stop-color="#6b5273"/><stop offset="1" stop-color="#c9836a"/></linearGradient>
+        <radialGradient id="lamp" cx=".5" cy=".3" r=".8"><stop stop-color="#a9764a"/><stop offset="1" stop-color="#3a241b"/></radialGradient>
+      
+    <linearGradient id="fadeM" x2="0" y2="1"><stop offset=".45" stop-color="#071418" stop-opacity="0"/><stop offset=".82" stop-color="#071418" stop-opacity=".9"/><stop offset="1" stop-color="#071418" stop-opacity=".96"/></linearGradient>
+    <linearGradient id="fadeP" x2="0" y2="1"><stop offset=".45" stop-color="#170c09" stop-opacity="0"/><stop offset=".82" stop-color="#170c09" stop-opacity=".9"/><stop offset="1" stop-color="#170c09" stop-opacity=".96"/></linearGradient>
+    <clipPath id="left"><rect y="156" width="597" height="474"/></clipPath><clipPath id="right"><rect x="603" y="156" width="597" height="474"/></clipPath>
+  </defs>
+  <rect width="1200" height="630" fill="#10242a"/>
+  <text x="600" y="78" text-anchor="middle" font-family="'Shippori Mincho','Hiragino Mincho ProN',serif" font-weight="700" font-size="56" fill="#fffaf1">だれかの端末を、引き継いだ。</text>
+  <text x="600" y="128" text-anchor="middle" font-family="'Zen Kaku Gothic New','Hiragino Sans',sans-serif" font-weight="700" font-size="28" fill="#fdeee0">ブラウザで遊ぶミステリー</text>
+  <g clip-path="url(#left)" font-family="'Zen Kaku Gothic New','Hiragino Sans',sans-serif"><g transform="translate(-22 84)">
+      <rect width="640" height="420" fill="url(#sky)"/><rect y="410" width="640" height="230" fill="url(#sea)"/>
+      <g fill="#f7e6d2"><circle cx="70" cy="60" r="2"/><circle cx="200" cy="92" r="2.500"/><circle cx="300" cy="44" r="2"/><circle cx="420" cy="100" r="2"/><circle cx="590" cy="50" r="2.500"/></g>
+      <path d="M0 420V360Q90 320 190 350T420 380L520 420z" fill="#35595d"/>
+      <path d="M523 268L210 200V262z" fill="#fff3df" opacity=".28"/>
+      <path d="M380 430Q450 384 520 380T640 356V470H380z" fill="#1b3a3f"/>
+      <path d="M503 384L511 292H535L543 384z" fill="#f3e4d3"/><path d="M507 336h32l2 20h-36z" fill="#c4553f"/><rect x="510" y="256" width="26" height="26" fill="#fff3df"/><path d="M504 256L523 236L542 256z" fill="#c4553f"/><rect x="502" y="282" width="42" height="9" fill="#1b3a3f"/>
+      <g transform="translate(70 120)">
+        <rect x="6" y="12" width="330" height="212" rx="14" fill="#06181c" opacity=".35"/>
+        <rect width="330" height="212" rx="12" fill="#fbfbfd"/><path d="M0 12A12 12 0 0 1 12 0H318A12 12 0 0 1 330 12V34H0z" fill="#e4e6ea"/>
+        <circle cx="18" cy="17" r="5.500" fill="#ee6a5f"/><circle cx="36" cy="17" r="5.500" fill="#f5bd4f"/><circle cx="54" cy="17" r="5.500" fill="#61c454"/>
+        <path d="M92 34v178" stroke="#dfe3e8"/><path d="M0 200A12 12 0 0 0 12 212H92V34H0z" fill="#eef1f4"/>
+        <g fill="#c3cad2"><rect x="14" y="52" width="58" height="8" rx="4"/><rect x="14" y="74" width="46" height="8" rx="4"/><rect x="14" y="96" width="52" height="8" rx="4"/></g>
+        <rect x="100" y="44" width="222" height="58" rx="8" fill="#dbe8fd"/><circle cx="122" cy="73" r="12" fill="#8a97a6"/>
+        <text x="144" y="68" font-size="12" fill="#5b6672">差出人の名前なし</text><text x="144" y="89" font-size="13" font-weight="700" fill="#16202a">写真を、元に戻してください</text>
+        <g fill="#d5dae0"><circle cx="122" cy="129" r="12"/><rect x="144" y="117" width="80" height="8" rx="4"/><rect x="144" y="133" width="150" height="8" rx="4"/><circle cx="122" cy="177" r="12"/><rect x="144" y="165" width="64" height="8" rx="4"/><rect x="144" y="181" width="130" height="8" rx="4"/></g>
+      </g>
+    
+  </g></g>
+  <g clip-path="url(#right)" font-family="'Zen Kaku Gothic New','Hiragino Sans',sans-serif"><g transform="translate(581 98)">
+      <rect width="640" height="640" fill="url(#lamp)"/>
+      <g stroke="#24140e" stroke-width="3" opacity=".4"><path d="M0 130H640M0 300H640M0 470H640"/></g>
+      <g transform="translate(468 330)"><ellipse cx="6" cy="10" rx="92" ry="88" fill="#1c0f0a" opacity=".35"/><circle r="84" fill="#26395a"/><circle r="70" fill="#8a4f22"/><g fill="none" stroke="#e6cfa4" stroke-width="6" stroke-linecap="round"><path d="M-46 -8q16 -16 32 0t32 0 30 0M-50 12q16 -16 32 0t32 0 34 0M-40 32q16 -14 30 0t30 0 22 0"/></g><circle cx="22" cy="-32" r="6" fill="#6fae4e"/><circle cx="34" cy="-24" r="6" fill="#6fae4e"/><path d="M-44 -40l28 -8 6 20 -28 8z" fill="#dba04c"/></g>
+      <path d="M598 214L560 470M614 218L582 472" stroke="#c9a06c" stroke-width="7" stroke-linecap="round"/>
+      <g transform="translate(110 78) rotate(-5 120 210)">
+        <rect x="8" y="14" width="236" height="420" rx="34" fill="#170c08" opacity=".45"/><rect width="236" height="420" rx="34" fill="#11151c"/><rect x="9" y="9" width="218" height="402" rx="26" fill="url(#dusk)"/>
+        <path d="M9 330h26v-40h34v40h22v-66h40v66h30v-32h36v32h30v55a26 26 0 0 1-26 26H35a26 26 0 0 1-26-26z" fill="#1b1f38"/><g fill="#f4c56a"><rect x="48" y="302" width="8" height="10"/><rect x="104" y="280" width="8" height="10"/><rect x="172" y="310" width="8" height="10"/></g>
+        <text x="118" y="60" font-size="13" text-anchor="middle" fill="#fff">12月26日（金）</text><text x="118" y="112" font-size="50" text-anchor="middle" fill="#fff" font-weight="300">20:00</text>
+        <rect x="22" y="146" width="192" height="64" rx="14" fill="#fffffff0"/><circle cx="46" cy="178" r="14" fill="#b5654a"/><text x="68" y="172" font-size="12.500" fill="#5b6672">ばあちゃん</text><text x="68" y="194" font-size="15" font-weight="700" fill="#16202a">ごはん、食べた？</text>
+      </g>
+    
+  </g></g>
+  <rect y="156" width="597" height="474" fill="url(#fadeM)"/><rect x="603" y="156" width="597" height="474" fill="url(#fadeP)"/>
+  <g text-anchor="middle" font-family="'Shippori Mincho','Hiragino Mincho ProN',serif" font-weight="700" fill="#fffaf1"><text x="298" y="590" font-size="72">引き継いだMac</text><text x="902" y="590" font-size="72" letter-spacing="6">代替機</text></g>
+</svg>

@@ -10,6 +10,7 @@ const at = f => join(__dirname, "..", f);
     await p.setContent(`<style>*{margin:0}svg{display:block;width:${w}px;height:${h}px}</style>${s}`); await p.evaluate(() => document.fonts.ready);
     return p.screenshot({ omitBackground: true });
   };
+  writeFileSync(at("og-top.png"), await shot("design/og-top.svg", 1200, 630));
   writeFileSync(at("og.png"), await shot("design/og.svg", 1200, 630));
   writeFileSync(at("daitaiki/og.png"), await shot("design/og-daitaiki.svg", 1200, 630));
   writeFileSync(at("apple-touch-icon.png"), await shot("favicon.svg", 180, 180, true));
