@@ -190,3 +190,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
  .pg{padding:18px 16px 40px}.site{padding:10px 16px}.bar{gap:8px;padding:0 10px}#toast{left:16px;bottom:76px;max-width:calc(100% - 32px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.thread p,.line p{white-space:pre-line}

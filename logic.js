@@ -3,7 +3,7 @@ export const norm = s => String(s ?? "").normalize("NFKC").toLowerCase().replace
 export const plain = s => s.replace(/\{\{\w+\|(.*?)\}\}/g, "$1").replace(/\[\[(.*?)\]\]/g, "$1").replace(/<<\w+\|(.*?)>>/g, "$1");
 
 export function newState(story) {
-  return { v: 1, story: story.id, clues: [], insights: [], read: [], restored: [], opened: [], chats: {}, used: {}, turns: 0, ms: 0, wall: null, pending: [], fresh: {}, arrived: {}, sched: {}, endings: [], ai: null };
+  return { v: 1, story: story.id, edition: story.edition ?? 1, clues: [], insights: [], read: [], restored: [], opened: [], chats: {}, used: {}, turns: 0, ms: 0, wall: null, pending: [], fresh: {}, arrived: {}, sched: {}, endings: [], ai: null };
 }
 
 export const has = (S, id) => S.clues.includes(id) || S.insights.includes(id);
@@ -11,7 +11,7 @@ export const openTo = (S, x) => (!x.needs || [].concat(x.needs).every(n => has(S
 
 // 書いた言葉に、決めた言い回しが含まれるか。[[A, B], [C, D]] は「AかB」と「CかD」の両方
 const says = (t, groups) => groups.every(g => g.some(w => t.includes(norm(w))));
-const spoken = (who, rule, t) => rule.some(r => (!r.to || r.to === who.id) && says(t, r.words));
+const spoken = (who, rule, t) => rule.some(r => (!r.to || r.to === who.id) && says(t, r.words) && !r.not?.some(w => t.includes(norm(w))));
 // その気づきの裏づけになるものを、もう見ているか
 export function grounded(i, S, extra = []) {
   const seen = [...S.clues, ...S.insights, ...extra];
@@ -26,12 +26,17 @@ export function heard(story, S, who, raw, ids = null) {
   return { found: story.insights.map(i => i.id).filter(i => found.includes(i)), weak };
 }
 // 結末は、相手に「こうする」と伝え、念を押されて「はい」と答えると決まる
-export function decision(story, who, raw) {
-  const t = norm(raw); if (/ません$|ないで|ませんでした/.test(t)) return null;
-  return story.endings.find(e => e.say && who.id in e.check && (e.maybe || !/[?？か]$/.test(raw.trim().replace(/[。、！!\s]+$/, ""))) && spoken(who, e.say, t)) ?? null;
+export function decision(story, who, raw, S = null) {
+  const t = norm(raw), no = /ません$|ないで|ませんでした/.test(t);
+  return story.endings.find(e => e.say && who.id in e.check && (e.neg || e.keep || !no) && (!S || ready(S, e) || e.early?.[who.id]) && (e.maybe || !/[?？か]$/.test(raw.trim().replace(/[。、！!\s]+$/, ""))) && spoken(who, e.say, t)) ?? null;
 }
-export function answerTo(raw) {
+// その結末を選べるだけのことを、もう知っているか
+export const ready = (S, e) => !e.ready || e.ready.some(all => all.every(n => has(S, n)));
+export function answerTo(raw, e = null) {
   const t = norm(raw);
+  // 続きを書き足せる相手には、「これで全部」とはっきり答えたときだけ決まる
+  if (e?.keep) return t.length <= 22 && (/^(はい|ええ|うん)$/.test(t) || e.yes.some(w => t.includes(norm(w)))) ? "yes" : t.length <= 14 && /まだ|待って|続き|いいえ|もう少し/.test(t) ? "no" : null;
+  if (t.length > 40 && !/^(はい|ええ|うん)/.test(t)) return null;
   if (/^(はい|ええ|うん)/.test(t) && !/まだ|やめ|やっぱり|もう少し/.test(t)) return "yes";
   if (/いいえ|いや|まだ|やめ|待って|もう少し|やっぱり/.test(t)) return "no";
   return /はい|ええ|うん|そうします|お願い|決め|本気|もちろん|かまいません|構いません|いいです|終わりに|やります/.test(t) ? "yes" : null;
@@ -39,13 +44,15 @@ export function answerTo(raw) {
 
 export function ending(story, S, id) {
   const e = story.endings.find(x => x.id === id);
-  const kind = e.needs.every(n => S.insights.includes(n)) ? "full" : "part";
+  // 伝えた言葉で分かれる結末は、相手に送った文をまとめて見る
+  const sent = e.fullSay && norm((S.chats[Object.keys(e.check)[0]] ?? []).filter(m => m.role === "me" && m.at >= (S.since?.[id] ?? 0)).map(m => m.text).join(" "));
+  const kind = !e.part || (e.needs.every(n => has(S, n)) && (!sent || says(sent, e.fullSay))) ? "full" : "part";
   return { ...e[kind], kind, key: `${id}:${kind}` };
 }
 
 // あとから届くメールは、条件がそろい、届いた印が付いてから一覧に出る
-const isLate = m => m.needs || m.told || m.late || m.ending;
-export const mailReady = (S, m) => !!isLate(m) && !m.ending && openTo(S, m) && (!m.told || !!S.used[m.told[0]]?.includes(m.told[1]));
+const isLate = m => m.needs || m.told || m.toldAny || m.late || m.ending;
+export const mailReady = (S, m) => !!isLate(m) && !m.ending && openTo(S, m) && (!m.told || m.told.slice(1).every(i => S.used[m.told[0]]?.includes(i))) && (!m.toldAny || m.toldAny.some(([w, i]) => S.used[w]?.includes(i)));
 export const mails = (story, S) => story.mails.filter(m => !isLate(m) || S.arrived?.[m.id] != null);
 
 // 以前の版で保存した記録を、いまの形にそろえる

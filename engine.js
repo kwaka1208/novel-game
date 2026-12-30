@@ -50,7 +50,8 @@ function pump() {
     S.ms = Math.max(S.ms, next.at);
     if (next.job) deliver(next.job); else { S.arrived[next.m.id] = next.at; notify(story.mailName, next.m.from, next.m.subject); repaintMail(); }
   }
-  S.ms = goal; const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
+  S.ms = goal; if (!S.end && story.deadline && S.ms >= story.deadline * 60000) return finish(story.leave.ending, true);
+  const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
   const typing = S.pending.some(j => !j.mail && j.due - S.ms < 9000); if (typing !== wasTyping) { wasTyping = typing; if (tab === "talk") paintThread(); }
   if (++beat % 10 === 0) save();
 }
@@ -84,7 +85,7 @@ function rich(text) {
   }
   if (rest) out.push(rest); return out;
 }
-const lines = body => body.map(t => t.startsWith("# ") ? el("h3", {}, t.slice(2)) : el("p", {}, rich(t)));
+const lines = body => body.map(t => t.startsWith("# ") ? el("h3", {}, rich(t.slice(2))) : el("p", {}, rich(t)));
 function photo(p) {
   (p.spots ?? []).forEach(s => see(s.clue));
   const box = el("button", { type: "button", class: "photo", "aria-label": p.alt + "。押すと拡大", onclick: e => {
@@ -325,12 +326,14 @@ function rows(list, box, none) {
     el("button", { type: "button", class: "open", "data-mail": x.id, onclick: () => goTo({ kind: "mail", id: x.id, box, toEnd: x.old && threadOf(story.mails.find(m => m.id === x.id).talk, x.id).length > 0 }) }, el("span", { class: "from" }, x.who), el("span", { class: "sub" }, el("b", {}, x.subject), el("span", {}, " - " + x.text)), el("span", { class: "date" }, x.date)))) : el("p", { class: "none" }, none));
 }
 function letter(m, n) {
+  const blank = m.openReply && el("form", { class: "compose", onsubmit: e => { e.preventDefault(); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off"); setTimeout(() => { off(); lock(); }, 2600); } }, el("p", { class: "cap" }, "To: " + m.from), el("div", { class: "write" }, el("textarea", { id: "say", "aria-label": m.from + "への返信", maxLength: 400 }), el("button", { class: "btn", type: "submit" }, "送信")));
+  if (blank) setTimeout(() => blank.isConnected && blank.querySelector("textarea").focus({ preventScroll: true }), 50);
   const p = !S.end && m.talk && story.people.find(x => x.id === m.talk);
   return el("article", { class: "letter" }, el("h3", {}, m.subject, el("span", { class: "tag" }, "受信トレイ")),
     el("div", { class: "head" }, face(m.from), el("p", {}, el("b", {}, m.from), " ", el("small", {}, "<", (m.addrClue && see(m.addrClue), m.addr), ">"), el("br"), el("small", {}, m.to ? `To: ${m.to}` : "To: 自分")), el("small", { class: "date" }, S.arrived[m.id] != null ? Object.values(stamp(S.arrived[m.id])).join(" ") : m.date), star(m.id)),
     el("div", { class: "text" }, lines(m.body)),
     p ? el("div", { id: "thread" }, threadNodes(p, m.id)) : null,
-    p ? n.reply ? compose(p, m.id, () => { n.reply = false; n.toEnd = true; }) : el("button", { class: "replybtn", type: "button", id: "reply", onclick: () => { n.reply = n.toEnd = true; paintView(true); $("#say")?.focus(); } }, "↩ 返信") : null);
+    p ? n.reply ? compose(p, m.id, () => { n.reply = false; n.toEnd = true; }) : el("button", { class: "replybtn", type: "button", id: "reply", onclick: () => { n.reply = n.toEnd = true; paintView(true); $("#say")?.focus(); } }, "↩ 返信") : blank || null);
 }
 
 // ---- 会話 ----
@@ -367,14 +370,15 @@ function talk() {
 function setAI(on) { S.ai = on; save(); if (tab === "talk" || here()?.reply) paintView(true); }
 function send(p, text, mail = null) {
   const log = S.chats[p.id] ??= [], used = S.used[p.id] ??= [], job = { who: p.id, mail, text, answer: null, learn: [] };
-  const sure = S.decide?.who === p.id ? L.answerTo(text) : null, end = S.decide?.id; if (S.decide?.who === p.id) S.decide = null;
+  const end = S.decide?.who === p.id ? S.decide.id : null, asked = story.endings.find(e => e.id === end), sure = end ? L.answerTo(text, asked) : null; if (end) S.decide = null;
   log.push({ role: "me", text, mail, at: S.ms }); tick();
   if (sure === "yes") { save(); paintView(true); toEnd(); const st = S; setTimeout(() => { if (st === S && playing) finish(end); }, 1500); return; }
-  const queue = S.pending.filter(j => j.who === p.id).map(j => j.due), wait = later(p.delay[mail ? "mail" : "chat"]);
+  const queue = S.pending.filter(j => j.who === p.id).map(j => j.due), hush = p.slow && !L.has(S, p.slow.until) && p.slow.words[0].some(w => text.includes(w)), wait = later(hush ? p.slow.delay : p.delay[mail ? "mail" : "chat"]);
   job.due = queue.length ? Math.max(...queue) + wait / 2 : S.ms + wait; S.pending.push(job);
-  const { found, weak } = L.heard(story, S, p, text), plan = L.decision(story, p, text); job.learn = found; used.push(...found);
-  if (sure === "no") job.answer = p.stay;
-  else if (plan) { job.answer = plan.check[p.id]; job.decide = plan.id; }
+  const { found, weak } = L.heard(story, S, p, text), plan = asked?.keep ? asked : L.decision(story, p, text, S), go = plan && L.ready(S, plan); job.learn = found; used.push(...found);
+  if (sure === "no") { job.answer = asked.more ?? p.stay; if (asked.keep) job.decide = end; }
+  else if (plan && !go && !found.length) job.answer = plan.early[p.id];
+  else if (go) { job.answer = plan.check[p.id]; job.decide = plan.id; }
   else if (weak.length && !found.length) job.answer = p.why;
   else if (ai && S.ai === true) think(p, job);
   else job.answer = found.length ? p.reactions[found.at(-1)] : L.canned(story, S, p, text);
@@ -421,19 +425,21 @@ function dialog(title, text, buttons) {
   const close = veil(el("div", { class: "box" }, el("h2", {}, title), [].concat(text).map(t => el("p", {}, t)), el("div", { class: "row" }, buttons.map(([t, run, id], i) => el("button", { class: i ? "btn sub" : "btn", type: "button", id, onclick: () => { close(); run?.(); } }, t)))));
 }
 // 結末は語らず、後日のMacに届いたメールで見せる
-function finish(id) {
+const kinds = e => ["part", "full"].filter(k => e[k]);
+function finish(id, late) {
+  if (late) S.ms = Math.min(S.ms, story.deadline * 60000);
   const { before, ...now } = S, r = L.ending(story, S, id), [h, m] = r.at[1].split(":").map(Number); save(); playing = false;
   const day = Math.floor((story.startMinutes + now.ms / 60000 - 300) / 1440); // 朝5時までは、前の日の夜とみなす
   const next = { ...structuredClone(now), before: structuredClone(now), end: r.key, pending: [], fresh: {}, decide: null, wall: Date.now(), ms: Math.max(((day + r.at[0]) * 1440 + h * 60 + m - story.startMinutes) * 60000, now.ms) };
-  if (!next.endings.includes(r.key)) next.endings.push(r.key); next.before.endings = next.endings;
+  if (!next.endings.includes(r.key)) next.endings.push(r.key); next.before.endings = next.endings; if (late) next.before.ms -= 86400000; // 締め切りを過ぎたときは、前の日に戻れるようにする
   const mails = story.mails.filter(x => x.ending === r.key); mails.forEach((x, i) => next.arrived[x.id] = next.ms - (mails.length - i) * 17 * 60000);
   S = next; store.set(S); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off");
   setTimeout(() => { off(); lock(); }, 2600);
 }
 const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai || null, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
 function restore() {
-  const seen = story.endings.flatMap(e => ["part", "full"].filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
-  dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、メモは消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.length * 2}：${seen.join("")}` : ""].filter(Boolean),
+  const seen = story.endings.flatMap(e => kinds(e).filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
+  dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、メモは消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.flatMap(kinds).length}：${seen.join("")}` : ""].filter(Boolean),
     [S.end && S.before ? [`${Object.values(stampOf(S.before.ms)).join(" ")}の状態`, () => goBack(S.before), "resume"] : null, [`最初の状態（${Object.values(stampOf(0)).join(" ")}）`, () => goBack(L.newState(story)), "reset"], ["やめる", null, "stop"]].filter(Boolean).sort((a, b) => S.end ? 0 : (a[2] === "reset") - (b[2] === "reset")));
 }
 const stampOf = ms => stamp(ms);
@@ -457,7 +463,8 @@ function desktop() {
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
 // ログイン画面。物語の題名や説明は出さず、机の上の付せんだけを見せる
 function lock() {
-  if (playing) save(); playing = false; S ??= store.get(story.id) ?? L.newState(story); const t = stamp((S.ms ?? 0) + away());
+  if (playing) save(); playing = false; if (!S) { const old = store.get(story.id); S = old && (old.edition ?? 1) === (story.edition ?? 1) ? old : { ...L.newState(story), ai: old?.ai || null }; } // 物語を書き直したときは、最初から始める
+  const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
     el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai !== true && !S.end) askAI(); } }, "ログイン")),
     S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null));
@@ -468,7 +475,7 @@ function shelf() {
   app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); lock(); } }, x.title), "　" + x.blurb))));
 }
 async function load(id) { base = `stories/${id}/`; story = await json(base + "story.json"); S = null;
-  for (const e of story.endings) for (const k of ["part", "full"]) e[k].mails.forEach((m, i) => story.mails.push({ ...m, id: `${e.id}:${k}:${i}`, ending: `${e.id}:${k}` })); }
+  for (const e of story.endings) for (const k of kinds(e)) e[k].mails.forEach((m, i) => story.mails.push({ ...m, id: `${e.id}:${k}:${i}`, ending: `${e.id}:${k}` })); }
 
 async function start(hot) {
   try {
@@ -476,7 +483,7 @@ async function start(hot) {
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
   Object.assign(drafts, hot?.drafts);
-  if (hot?.S && hot.playing) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
+  if (hot?.S && hot.playing && (hot.S.edition ?? 1) === (story.edition ?? 1)) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();
   // 接続は遅れて届くことがある。遊んでいる途中の表示は残し、設定のボタンと会話の画面だけ更新する
   if (ai && playing) { $(".bar").replaceWith(bar()); paintDock(); if (tab === "talk" || here()?.reply) paintView(true); }
