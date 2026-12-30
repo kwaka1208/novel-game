@@ -526,13 +526,19 @@ document.addEventListener("keydown", e => {
   e.preventDefault(); if (!e.repeat) e.target.form.requestSubmit();
 });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
-// ログイン画面。物語の題名や説明は出さず、机の上の付せんだけを見せる
-function lock() {
+// 物語の背景。初めて始めるときに、ログイン画面の手前で見せる。あとからは、ログイン画面のボタンで読み返せる
+function intro() {
+  const n = story.intro;
+  app.replaceChildren(el("div", { class: "intro" }, el("div", {}, el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => lock(true) }, n.button)))); $("#enter").focus({ preventScroll: true });
+}
+// ログイン画面。机の上の付せんを見せる
+function lock(told = false) {
   if (playing) save(); playing = false; if (!S) { const old = store.get(story.id); S = old && (old.edition ?? 1) === (story.edition ?? 1) ? old : { ...L.newState(story), ai: old?.ai || null }; } // 物語を書き直したときは、最初から始める
+  if (story.intro && !S.wall && told !== true) return intro();
   const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
     el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && !talks() && !S.end && !(ai.setup && S.ai === false)) askAI(); } }, "ログイン")),
-    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
+    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, story.intro ? el("button", { type: "button", class: "again", id: "about", onclick: intro }, "物語の背景を読む") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
 }
 // claude.ai の外で開いたときの入口。何と話すかを選ぶと、ログイン画面へ進む
 function gate() {
