@@ -45,8 +45,8 @@ python3 -m http.server 8000
 
 ## OGP画像とアイコン
 
-- OGP画像の元データは `design/og.svg`、アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
-- 公開先のURLが変わったら、`index.html` と `hikitsugi/index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
+- OGP画像の元データは `design/og.svg`（「代替機」は `design/og-daitaiki.svg`）、アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og.png`、`daitaiki/og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
+- 公開先のURLが変わったら、`index.html`、`hikitsugi/index.html`、`daitaiki/index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
 
 ## 会話のAI
 

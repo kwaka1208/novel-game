@@ -11,6 +11,7 @@ const at = f => join(__dirname, "..", f);
     return p.screenshot({ omitBackground: true });
   };
   writeFileSync(at("og.png"), await shot("design/og.svg", 1200, 630));
+  writeFileSync(at("daitaiki/og.png"), await shot("design/og-daitaiki.svg", 1200, 630));
   writeFileSync(at("apple-touch-icon.png"), await shot("favicon.svg", 180, 180, true));
   const sizes = [16, 32, 48], pngs = []; for (const n of sizes) pngs.push(await shot("favicon.svg", n, n));
   const head = Buffer.alloc(6 + 16 * sizes.length); head.writeUInt16LE(1, 2); head.writeUInt16LE(sizes.length, 4); let off = head.length;
