@@ -8,7 +8,7 @@ export async function connectAI() {
   if (!sample) return null;
   return {
     label: "Claude",
-    notice: "あなたが書いたメールとチャットが、相手の返事を作るためにClaudeへ送られます。あなたのClaudeの利用枠を使います。名前や連絡先は書かないでください。",
+    notice: "あなたが書いたメール、チャット、AIへの質問が、返事を作るためにClaudeへ送られます。あなたのClaudeの利用枠を使います。名前や連絡先は書かないでください。",
     async reply(prompt, onText, signal) {
       const r = await sample(prompt, { modelTier: "default", cache: false, signal, onText: ({ text }) => onText(text) });
       return r.text;

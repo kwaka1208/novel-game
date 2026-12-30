@@ -100,6 +100,7 @@ const APPS = {
   web: { name: "ブラウザ", icon: '<rect x="3" y="6" width="34" height="28" rx="6" fill="#0a84ff"/><path d="M3 15h34" stroke="#fff" stroke-width="2"/><circle cx="19" cy="24" r="5" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M23 28l4 4" stroke="#fff" stroke-width="2.5"/>' },
   finder: { name: "ファインダー", icon: '<rect x="3" y="5" width="34" height="30" rx="7" fill="#e9f3ff"/><path d="M8 13a2 2 0 0 1 2-2h7l3 3h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#3b9cf5"/><path d="M8 18h24v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#6cbcff"/>' },
   term: { name: "ターミナル", icon: '<rect x="3" y="6" width="34" height="28" rx="6" fill="#1e1e1e"/><path d="M10 15l6 5-6 5M20 27h9" stroke="#e9efe8" stroke-width="3" fill="none"/>' },
+  aide: { name: "ナギ（AI）", icon: '<rect x="3" y="4" width="34" height="32" rx="9" fill="#14808a"/><path d="M8 24q4-5 8 0t8 0 8 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12 17q4-4 8 0t8 0" stroke="#a9e4e0" stroke-width="2.6" fill="none" stroke-linecap="round"/>' },
   book: { name: "メモ", icon: '<rect x="7" y="4" width="27" height="32" rx="4" fill="#ff9f0a"/><rect x="11" y="4" width="3" height="32" fill="#c97700"/><path d="M19 13h10M19 19h10M19 25h6" stroke="#fdf3e6" stroke-width="2.5"/>' }
 };
 const apps = () => story.apps ?? ["web", "finder", "book"]; // ターミナルを使う物語は、ここに "term" を足す
@@ -109,7 +110,8 @@ function layout() {
   const W = innerWidth, H = $(".desk").clientHeight, g = 14, lw = Math.round((W - g * 3) * .54), rw = W - g * 3 - lw, h = H - g * 2, x = g * 2 + lw;
   const put = (k, x, y, w, hh) => wins[k] && Object.assign(wins[k].style, { left: x + "px", top: y + "px", width: w + "px", height: hh + "px" });
   put("web", g, g, lw, h); put("doc", Math.round(W * .2), 30, Math.min(660, W * .56), Math.min(h - 20, 640));
-  const right = apps().filter(k => k !== "web"), stack = h < 560 || right.length > 2, step = stack ? 44 : 0, hh = stack ? h - step * (right.length - 1) : Math.round(h / 2) - g / 2;
+  put("aide", W - Math.min(440, rw) - g, g + 30, Math.min(440, rw), Math.min(h - 30, 600));
+  const right = apps().filter(k => k !== "web" && k !== "aide"), stack = h < 560 || right.length > 2, step = stack ? 44 : 0, hh = stack ? h - step * (right.length - 1) : Math.round(h / 2) - g / 2;
   right.forEach((k, i) => put(k, x, g + i * (stack ? step : hh + g), rw, hh)); // 縦が短いときは、少しずらして重ねる
 }
 function show(k) {
@@ -140,7 +142,7 @@ function paintDock() {
   const d = $(".dock"); if (!d) return; const on = $("#front"); if (on) on.textContent = !wins[front] || wins[front].hidden ? "" : APPS[front === "doc" ? "finder" : front].name;
   d.replaceChildren(...apps().map(k => {
     const a = APPS[k], n = k === "web" ? unread() + chatNew() : 0, icon = el("span"); icon.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${a.icon}</svg>`;
-    return el("button", { type: "button", "aria-pressed": String(!!wins[k] && front === k && !wins[k].hidden), "data-app": k, onclick: () => { show(k); if (k === "term" && wide()) $("#cmd").focus(); } }, icon, a.name, n ? el("span", { class: "badge", "aria-label": `未読${n}件` }, String(n)) : null);
+    return el("button", { type: "button", "aria-pressed": String(!!wins[k] && front === k && !wins[k].hidden), "data-app": k, onclick: () => { show(k); if (k === "term" && wide()) $("#cmd").focus(); if (k === "aide") { asideEnd(); if (wide()) $("#ask")?.focus(); } } }, icon, a.name, n ? el("span", { class: "badge", "aria-label": `未読${n}件` }, String(n)) : null);
   }));
 }
 
@@ -367,7 +369,7 @@ function talk() {
   return el("div", { class: "talk" }, el("div", { class: "who" }, list.map(x => el("button", { type: "button", "aria-current": String(x.id === p.id), onclick: () => { person = x.id; paintView(); } }, face(nameOf(x)), nameOf(x)))),
     el("div", { class: "log", id: "thread", role: "log", tabIndex: 0, "aria-label": nameOf(p) + "とのチャット" }, threadNodes(p)), compose(p, null));
 }
-function setAI(on) { S.ai = on; save(); if (tab === "talk" || here()?.reply) paintView(true); }
+function setAI(on) { S.ai = on; save(); paintAide(); if (tab === "talk" || here()?.reply) paintView(true); }
 function send(p, text, mail = null) {
   const log = S.chats[p.id] ??= [], used = S.used[p.id] ??= [], job = { who: p.id, mail, text, answer: null, learn: [] };
   const end = S.decide?.who === p.id ? S.decide.id : null, asked = story.endings.find(e => e.id === end), sure = end ? L.answerTo(text, asked) : null; if (end) S.decide = null;
@@ -415,6 +417,32 @@ function deliver(job) {
 // 自由に書けるメモ。物語の進み方には関わらない
 function makeBook() { const t = el("textarea", { id: "memo", "aria-label": "メモ", placeholder: "覚えておきたいことを、自由に書けます。", value: S.memo ?? "", oninput: () => { S.memo = t.value; } }); t.addEventListener("change", save); return makeWin("book", "メモ", t); }
 
+// ---- Macの中のAI ----
+// 聞かれたときだけ答える。人とのやり取りとは別で、話の進み方は変えない
+let musing = false;
+const asideEnd = () => { const l = $(".aide .log"); if (l) l.scrollTop = l.scrollHeight; };
+function makeAide() {
+  const w = makeWin("aide", story.aide.name, el("div", { class: "talk" })); w.hidden = true; S.aide ??= { log: [], level: {} };
+  if (S.aide.log.at(-1)?.role === "me") answerAide(S.aide.log.at(-1).text); else paintAide(); return w;
+}
+function paintAide() {
+  const box = wins.aide?.querySelector(".talk"); if (!box) return;
+  const line = m => el("div", { class: "line " + m.role }, el("p", { class: "say" + (m.role === "me" ? " me" : "") }, m.text));
+  const had = document.activeElement?.id === "ask", input = el("input", { id: "ask", autocomplete: "off", maxLength: 300, placeholder: story.aide.name + "に聞く", "aria-label": story.aide.name + "への言葉", value: drafts.aide ?? "", oninput: () => drafts.aide = input.value });
+  const form = S.end ? null : ai && S.ai === null ? el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", onclick: () => setAI(true) }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", onclick: () => setAI(false) }, "用意された返事で遊ぶ")))
+    : el("form", { class: "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t || musing) return; delete drafts.aide; S.aide.log.push({ role: "me", text: t }); save(); answerAide(t); } }, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit", disabled: musing }, "送信")));
+  box.replaceChildren(...[el("div", { class: "log", role: "log", tabIndex: 0, "aria-label": story.aide.name + "との会話" }, line({ role: "them", text: story.aide.first }), S.aide.log.map(line), musing ? el("p", { class: "cap" }, "考えています…") : null), form].filter(Boolean)); asideEnd(); if (had) $("#ask")?.focus({ preventScroll: true });
+}
+async function answerAide(text) {
+  const st = S, a = L.aideAnswer(story, st, text); musing = true; paintAide(); const wait = new Promise(r => setTimeout(r, 900 + Math.random() * 900)); let out = a.text;
+  if (ai && st.ai === true && !a.fixed && (st.used["aide:n"] ??= 0) < story.chatLimit * 2) {
+    st.used["aide:n"]++;
+    try { const t = (await ai.reply(L.aidePrompt(story, { ...st, aide: { ...st.aide, log: st.aide.log.slice(0, -1) } }, text, { hint: a.hint, clock: clock() }), () => {})).trim(); if (t && !L.tooFar(story, st, t, a.text + text)) out = t; }
+    catch (e) { if (failure(e) === "denied") st.ai = false; }
+  }
+  await wait; musing = false; st.aide.log.push({ role: "them", text: out }); if (st.aide.log.length > 200) st.aide.log.splice(0, 100); if (st === S) { save(); paintAide(); }
+}
+
 // ---- 決断と結末 ----
 function veil(...kids) {
   const back = document.activeElement, v = el("div", { class: "veil", role: "dialog", "aria-modal": "true" }, ...kids); app.inert = true; document.body.append(v); v.querySelector("button")?.focus({ preventScroll: true }); v.scrollTop = 0;
@@ -456,13 +484,13 @@ function bar() {
 function desktop() {
   playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now();
   app.replaceChildren(bar(), el("div", { class: "desk" }, story.sticky ? el("div", { class: "sticky" }, story.sticky.map(t => el("p", {}, t))) : null), el("nav", { class: "dock", "aria-label": "アプリ" }));
-  const make = { web: makeWeb, finder: makeFinder, book: makeBook, term: makeTerm }; $(".desk").append(...apps().map(k => make[k]()), makeDoc()); front = "web"; layout(); paintFinder(); paintView(); show("web");
+  const make = { web: makeWeb, finder: makeFinder, book: makeBook, aide: makeAide, term: makeTerm }; $(".desk").append(...apps().map(k => make[k]()), makeDoc()); front = "web"; layout(); paintFinder(); paintView(); show("web");
   if (!S.read.length || S.end && !S.read.some(id => story.mails.find(m => m.id === id)?.ending)) { for (const k in wins) wins[k].hidden = true; front = null; } // 起動した直後は、何も開いていない
   paintDock(); pump();
 }
 // メールとチャットは、Command、Ctrl、Alt のどれかと Enter で送れる（Mac以外でも遊べるように）。変換中の Enter では送らない
 document.addEventListener("keydown", e => {
-  if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey || e.altKey) || e.target.id !== "say" || e.isComposing || e.keyCode === 229) return;
+  if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey || e.altKey) || !["say", "ask"].includes(e.target.id) || e.isComposing || e.keyCode === 229) return;
   e.preventDefault(); if (!e.repeat) e.target.form.requestSubmit();
 });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
@@ -491,7 +519,7 @@ async function start(hot) {
   if (hot?.S && hot.playing && (hot.S.edition ?? 1) === (story.edition ?? 1)) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();
   // 接続は遅れて届くことがある。遊んでいる途中の表示は残し、設定のボタンと会話の画面だけ更新する
-  if (ai && playing) { $(".bar").replaceWith(bar()); paintDock(); if (tab === "talk" || here()?.reply) paintView(true); }
+  if (ai && playing) { $(".bar").replaceWith(bar()); paintDock(); paintAide(); if (tab === "talk" || here()?.reply) paintView(true); }
 }
 addEventListener("resize", () => { if (playing && wide() && !Object.values(wins).some(w => w.dataset.big)) layout(); });
 setInterval(pump, 1000); addEventListener("pagehide", save);

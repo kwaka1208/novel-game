@@ -3,7 +3,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import * as L from "../logic.js";
 const dir = new URL(`../stories/${process.argv[2]}/`, import.meta.url), s = JSON.parse(readFileSync(new URL("story.json", dir)));
-const bad = [], places = {}, ins = new Set(s.insights.map(i => i.id)), known = id => { const [k, a, b] = id.split(":"); return a === undefined ? id in s.clues || ins.has(id) : k === "mail" ? s.mails.some(m => m.id === a) : s.people.some(p => p.id === a) && (k === "told" ? ins.has(b) : ["said", "heard"].includes(k) && !!b); };
+const bad = [], places = {}, ins = new Set(s.insights.map(i => i.id)), known = id => { const [k, a, b] = id.split(":"); return a === undefined ? id in s.clues || ins.has(id) : k === "mail" ? s.mails.some(m => m.id === a) : (a === "*" || s.people.some(p => p.id === a)) && (k === "told" ? ins.has(b) : ["said", "heard"].includes(k) && !!b); };
 const put = (id, w, needs = []) => { if (!(id in s.clues)) bad.push(`手がかり ${id} がない (${w})`); (places[id] ??= []).push({ w, needs: [].concat(needs) }); };
 const text = (t, w, needs) => { for (const m of t.matchAll(/\{\{(\w+)\|/g)) put(m[1], w, needs); for (const m of t.matchAll(/<<(\w+)\|/g)) if (!(m[1].startsWith("talk_") ? s.people.some(p => "talk_" + p.id === m[1]) : s.pages.some(p => p.id === m[1]))) bad.push(`行き先 ${m[1]} がない (${w})`); for (const m of t.matchAll(/\[\[(.*?)\]\]/g)) if (!L.search(s, m[1]).length) bad.push(`「${m[1]}」の検索結果がない (${w})`); };
 const page = (id, w) => s.pages.some(p => p.id === id) || bad.push(`行き先 ${id} がない (${w})`), img = (src, w) => existsSync(new URL(src, dir)) || bad.push(`画像 ${src} がない (${w})`);
@@ -25,6 +25,7 @@ for (const e of s.endings) if (!e.say && s.leave.ending !== e.id) bad.push(`${e.
 for (const i of s.insights) if (!i.say?.length) bad.push(`${i.id} を伝える言葉がない`);
 for (const p of s.people) for (const k of ["why", "stay", "small", "nod", "again"]) if (!p[k]) bad.push(`${p.id} に ${k} がない`);
 for (const e of s.endings) [...e.needs, ...(e.ready ?? []).flat()].forEach(n => known(n) || bad.push(`${e.id} の条件 ${n} がない`));
+if (s.apps?.includes("aide")) for (const h of s.aide.hints) { if (!h.steps?.length) bad.push(`ヒント ${h.id} に文がない`); [h.needs, h.until].flat(9).filter(Boolean).forEach(n => known(n) || bad.push(`ヒント ${h.id} の条件 ${n} がない`)); }
 const conds = (x, w) => { if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) ["when", "unless", "skip"].includes(k) ? v.forEach(n => known(n) || bad.push(`${w} の条件 ${n} がない`)) : conds(v, w); };
 for (const x of [...s.mails, ...s.people]) conds(x, x.id);
 for (const p of s.people) if (!p.delay) bad.push(`${p.id} に返事までの時間がない`);
