@@ -45,10 +45,10 @@ function pump() {
   const goal = S.ms + away(); S.wall = Date.now();
   if (!S.end) for (let n = 0; n < 200; n++) { // 離れていたあいだの出来事を、起きた順にたどる
     for (const m of story.mails) if (L.mailReady(S, m) && S.arrived[m.id] == null) S.sched[m.id] ??= S.ms + later(m.after ?? [120, 300]);
-    const next = [...story.mails.filter(m => S.sched[m.id] != null && S.arrived[m.id] == null).map(m => ({ m, at: S.sched[m.id] })), ...S.pending.filter(ready).map(job => ({ job, at: job.due }))].filter(x => x.at <= goal).sort((a, b) => a.at - b.at)[0];
+    const next = [...story.mails.filter(m => S.sched[m.id] != null && S.arrived[m.id] == null).filter(m => L.mailReady(S, m)).map(m => ({ m, at: L.mailTime(S, m) })), ...S.pending.filter(ready).map(job => ({ job, at: job.due }))].filter(x => x.at <= goal).sort((a, b) => a.at - b.at)[0];
     if (!next) break;
     S.ms = Math.max(S.ms, next.at);
-    if (next.job) deliver(next.job); else { S.arrived[next.m.id] = next.at; notify(story.mailName, next.m.from, next.m.subject); repaintMail(); }
+    if (next.job) deliver(next.job); else { const m = (S.forms ??= {})[next.m.id] = L.compose(S, next.m); S.arrived[next.m.id] = S.ms; notify(story.mailName, m.from, m.subject); repaintMail(); }
   }
   S.ms = goal; if (!S.end && story.deadline && S.ms >= story.deadline * 60000) return finish(story.leave.ending, true);
   const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
@@ -247,7 +247,7 @@ function whereAmI(n) {
   if (n.kind === "start") return ["検索", ""];
   if (n.kind === "search") return [`「${n.q}」の検索結果`, ""];
   if (n.kind === "page") { const p = story.pages.find(x => x.id === n.id); return [p.title, p.url]; }
-  if (n.kind === "mail") return [n.id ? "メール：" + story.mails.find(m => m.id === n.id)?.subject : "メール：" + BOXES[n.box ?? "inbox"], ""];
+  if (n.kind === "mail") return [n.id ? "メール：" + (m => m && L.letterOf(S, m).subject)(story.mails.find(m => m.id === n.id)) : "メール：" + BOXES[n.box ?? "inbox"], ""];
   return [story.chatName, ""];
 }
 function paintView(keep) {
@@ -379,14 +379,14 @@ function send(p, text, mail = null) {
   if (sure === "no") { job.answer = asked.more ?? p.stay; if (asked.keep) job.decide = end; }
   else if (plan && !go && !found.length) job.answer = plan.early[p.id];
   else if (go) { job.answer = plan.check[p.id]; job.decide = plan.id; }
-  else if (weak.length && !found.length) job.answer = p.why;
+  else if (weak.length && !found.length) job.answer = L.pick(S, p.hunch?.[weak[0]]) ?? p.why;
   else if (ai && S.ai === true) think(p, job);
-  else job.answer = found.length ? p.reactions[found.at(-1)] : L.canned(story, S, p, text);
+  else job.answer = found.length ? L.pick(S, p.reactions[found.at(-1)]) : L.canned(story, S, p, text);
   save(); paintView(true); toEnd(); if (mail) toast("メールを送信しました。");
 }
 async function think(p, job) {
   const say = async q => { try { return await ai.reply(q, () => {}); } catch (e) { if (failure(e) !== "error") throw e; return await ai.reply(q, () => {}); } };
-  const st = S, n = p.id + ":n", count = st.used[n] ?? 0, plain = () => job.learn.length ? p.reactions[job.learn.at(-1)] : L.canned(story, st, p, job.text);
+  const st = S, n = p.id + ":n", count = st.used[n] ?? 0, plain = () => job.learn.length ? L.pick(st, p.reactions[job.learn.at(-1)]) : L.canned(story, st, p, job.text);
   if (count >= story.chatLimit) { job.answer = count === story.chatLimit && !job.learn.length ? story.chatLimitLine : plain(); st.used[n] = count + 1; return; }
   st.used[n] = count + 1; asking.add(job);
   try {
@@ -395,7 +395,7 @@ async function think(p, job) {
       if (q) { const ids = ((await say(q.prompt)).match(/\d+/g) ?? []).map(x => q.list[x - 1]?.id).filter(Boolean); job.learn = L.heard(story, st, p, job.text, ids).found; st.used[p.id].push(...job.learn); }
     }
     const after = { ...st, insights: [...st.insights, ...job.learn], chats: { ...st.chats, [p.id]: st.chats[p.id].slice(0, -1) } };
-    const text = (await say(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), must: job.learn.length ? p.reactions[job.learn.at(-1)] : "" }))).trim().replace(/^「([^「」]*)」$/, "$1");
+    const text = (await say(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), learn: job.learn, must: job.learn.length ? L.pick(st, p.reactions[job.learn.at(-1)]) : "" }))).trim().replace(/^「([^「」]*)」$/, "$1");
     job.answer = !text || L.leaks(after, p, text) ? plain() : text;
   } catch (e) {
     const why = failure(e); job.answer = plain(); if (why === "denied") st.ai = false;
