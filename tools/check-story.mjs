@@ -1,0 +1,28 @@
+// 使い方: node tools/check-story.mjs hikitsugi
+// 物語データの参照切れと、解けない気づきがないかを調べる。
+import { readFileSync, existsSync } from "node:fs";
+import * as L from "../logic.js";
+const dir = new URL(`../stories/${process.argv[2]}/`, import.meta.url), s = JSON.parse(readFileSync(new URL("story.json", dir)));
+const bad = [], places = {}, ins = new Set(s.insights.map(i => i.id)), known = id => id in s.clues || ins.has(id);
+const put = (id, w, needs = []) => { if (!(id in s.clues)) bad.push(`手がかり ${id} がない (${w})`); (places[id] ??= []).push({ w, needs: [].concat(needs) }); };
+const text = (t, w, needs) => { for (const m of t.matchAll(/\{\{(\w+)\|/g)) put(m[1], w, needs); for (const m of t.matchAll(/<<(\w+)\|/g)) if (!(m[1].startsWith("talk_") ? s.people.some(p => "talk_" + p.id === m[1]) : s.pages.some(p => p.id === m[1]))) bad.push(`行き先 ${m[1]} がない (${w})`); for (const m of t.matchAll(/\[\[(.*?)\]\]/g)) if (!L.search(s, m[1]).length) bad.push(`「${m[1]}」の検索結果がない (${w})`); };
+const page = (id, w) => s.pages.some(p => p.id === id) || bad.push(`行き先 ${id} がない (${w})`), img = (src, w) => existsSync(new URL(src, dir)) || bad.push(`画像 ${src} がない (${w})`);
+for (const [id, x] of Object.entries(s.sites)) x.nav.forEach(n => page(n[0], id));
+for (const p of s.pages) {
+  if (!s.sites[p.site]) bad.push(`サイト ${p.site} がない (${p.id})`);
+  if (p.lost) text(p.lost.caption, p.id); p.links?.forEach(t => text(t, p.id)); p.crumb?.forEach(c => page(c, p.id));
+  p.cards?.forEach(c => { img(c.src, p.id); if (c.to) page(c.to, p.id); }); p.news?.forEach(n => n[2] && page(n[2], p.id));
+  if (p.hero) img(p.hero.src, p.id); if (p.cover) img(p.cover.src, p.id); if (p.posts && p.posts.length !== p.body.length - 1) bad.push(`書き込みの数が合わない (${p.id})`);
+}
+for (const x of [...s.files, ...s.pages, ...s.mails]) { const w = x.path ?? x.id; x.body.forEach(t => text(t, w, x.needs)); for (const k of ["dateClue", "byClue", "addrClue"]) if (x[k]) put(x[k], w, x.needs); if (x.photo) { if (!existsSync(new URL(x.photo.src, dir))) bad.push(`画像 ${x.photo.src} がない`); (x.photo.spots ?? []).forEach(p => put(p.clue, w)); } }
+s.history.forEach(t => text(t, "履歴"));
+for (const c in s.clues) if (!places[c]) bad.push(`手がかり ${c} の置き場所がない`);
+for (const i of s.insights) i.any.flat(2).forEach(c => known(c) || bad.push(`${i.id} の材料 ${c} がない`));
+for (const p of s.people) { [...p.asks, ...p.knows].flatMap(a => [a.needs, a.until]).flat().filter(Boolean).concat(Object.keys(p.reactions), p.hideUntil ?? []).forEach(n => known(n) || bad.push(`${p.id} の条件 ${n} がない`)); for (const i of ins) if (!p.reactions[i]) bad.push(`${p.id} に ${i} への反応がない`); }
+for (const e of s.endings) e.needs.forEach(n => ins.has(n) || bad.push(`${e.id} の条件 ${n} がない`));
+for (const p of s.people) if (!p.delay) bad.push(`${p.id} に返事までの時間がない`);
+for (const b of s.mails) if (b.told && !s.people.some(p => p.id === b.told[0] && p.reactions[b.told[1]])) bad.push(`${b.id} の told が正しくない`);
+const S = L.newState(s); for (let go = true; go;) { go = false; for (const c in places) if (!S.clues.includes(c) && places[c].some(p => p.needs.every(n => L.has(S, n)))) { S.clues.push(c); go = true; } const r = L.connect(s, S, [...S.clues, ...S.insights]); if (r.made.length) { S.insights.push(...r.made); go = true; } }
+for (const i of ins) if (!S.insights.includes(i)) bad.push(`気づき ${i} にたどり着けない`);
+for (const c in s.clues) if ((places[c]?.length ?? 0) && !s.insights.some(i => i.any.flat(2).includes(c))) console.log("補足: どの気づきにも使わない手がかり", c);
+console.log(bad.length ? bad.join("\n") : `問題なし（手がかり${Object.keys(s.clues).length}、気づき${ins.size}、結末${s.endings.length * 2}）`); process.exit(bad.length ? 1 : 0);
