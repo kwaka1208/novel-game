@@ -51,7 +51,7 @@ const unreadAll = () => story.people.reduce((n, p) => n + unread(p.id), 0);
 function put(job) { S.queue.push(job); S.queue.sort((a, b) => a.at - b.at); }
 function arm() {
   for (const e of story.events) if (!S.fired.includes(e.id) && R.open(S, e)) {
-    const at = e.at ? R.parseTime(e.at) : now() + (e.after ?? 0) * 1000;
+    const at = R.when(e, now());
     if (e.at && e.when && at < now()) continue; // その時刻を過ぎてから条件がそろった出来事は、起こさない
     S.fired.push(e.id); put({ at, do: "event", id: e.id });
   }
@@ -61,21 +61,19 @@ function speak(who, lines, at, gap) {
 }
 function step(j) {
   if (j.do === "event") {
-    const e = story.events.find(x => x.id === j.id); if (!R.open(S, e)) return;
-    (e.set ?? []).forEach(flag); if (e.do === "end") { S.end = 1; later = finish; } else speak(e.who, e.say, now(), e.gap);
+    const e = story.events.find(x => x.id === j.id); if (!e || !R.open(S, e)) return;
+    (e.set ?? []).forEach(flag); speak(e.who, e.say, now(), e.gap);
   } else if (j.do === "say") {
     (S.msgs[j.who] ??= []).push({ me: false, text: j.text, at: now() }); arrived(j.who, j.text);
   } else if (j.do === "read") { for (const m of S.msgs[j.who] ?? []) if (m.me) m.read = true; if (viewing(j.who)) paintThread(); }
   else if (j.do === "think") think(j.who);
 }
-let later = null;
 function pump() {
-  if (!S?.on) return;
-  const goal = S.ms + Math.max(Date.now() - S.wall, 0); S.wall = Date.now();
+  if (!S?.on || S.over) return;
+  const last = R.parseTime(story.deadline) - now0, goal = Math.min(S.ms + Math.max(Date.now() - S.wall, 0), last); S.wall = Date.now();
   for (let n = 0; n < 500 && S.queue.length && S.queue[0].at <= now0 + goal; n++) { const j = S.queue.shift(); S.ms = Math.max(S.ms, j.at - now0); step(j); }
-  S.ms = goal; const t = R.hhmm(now()); document.querySelectorAll(".js-time").forEach(n => { if (n.textContent !== t) n.textContent = t; });
+  S.ms = goal; if (goal >= last) return giveBack("shop"); const t = R.hhmm(now()); document.querySelectorAll(".js-time").forEach(n => { if (n.textContent !== t) n.textContent = t; });
   const v = here(); if (v?.k === "thread") { const on = typing(v.id), n = $(".typing", scr); if (n && n.hidden === on) { n.hidden = !on; if (on && nearEnd()) toEnd(); } }
-  if (later) { const f = later; later = null; f(); }
   if (++beat % 8 === 0) save();
 }
 let beat = 0;
@@ -83,7 +81,8 @@ const typing = id => S.queue.some(j => j.do === "say" && j.who === id && j.at - 
 
 function send(who, m) {
   const p = person(who), at = now(); (S.msgs[who] ??= []).push({ me: true, at, ...m }); S.flags.includes("to:" + who) || flag("to:" + who);
-  if (who === "shop" && !S.used.includes("auto")) { S.used.push("auto"); put({ at: at + 1500, do: "say", who, text: p.auto }); }
+  const h = R.hhmm(at).padStart(5, "0"), auto = "auto" + R.dayOf(at);
+  if (p.auto && (h < p.open[0] || h >= p.open[1]) && !S.used.includes(auto) && !S.flags.includes("confessed")) { S.used.push(auto); put({ at: at + 1500, do: "say", who, text: p.auto }); }
   // 続けて送られたら、最後の一通まで待ってから返す
   S.queue = S.queue.filter(j => !(j.who === who && (j.do === "think" || j.do === "read")));
   const r = R.awake(p, at + rand(p.read)); put({ at: r, do: "read", who }); put({ at: r + rand(p.delay), do: "think", who });
@@ -92,14 +91,15 @@ function send(who, m) {
 async function think(who) {
   const mine = S.msgs[who], from = S.done[who] ?? 0, fresh = mine.slice(from).filter(m => m.me); S.done[who] = mine.length; if (!fresh.length) return;
   const text = fresh.map(m => m.text ?? "").join("\n"), facts = fresh.flatMap(m => m.card ? ["card"] : m.facts ?? []), rule = R.answer(story, S, who, text, facts);
+  for (const x of story.pre) if (x.who === who && R.open(S, x) && R.answer({ rules: { [who]: [{ ...x, id: "" }] } }, S, who, text, facts)) x.set.forEach(flag);
   let lines = null;
   if (rule) { S.used.push(who + ":" + rule.id); lines = rule.say; }
   else {
     const words = [text, ...fresh.filter(m => m.see).map(m => `（送られてきた画面の写真。写っている言葉: ${m.see}）`)].filter(Boolean).join("\n");
     if (S.ai && ai && story.ai[who]) try { lines = (await ai.reply(R.prompt(story, S, person(who), all(who).slice(-16), words))).split("\n").map(x => x.trim().replace(/^(あなた|灯|ふみ)[：:]/, "")).filter(Boolean).slice(0, 4); } catch { /* つながらないときは、用意された返事にする */ }
-    if (!lines?.length) { const f = story.fallback[who], n = S.cycle[who] = (S.cycle[who] ?? -1) + 1; lines = [f[n % f.length]]; }
+    if (!lines?.length) { const f = R.fallback(story, S, who), n = S.cycle[who] = (S.cycle[who] ?? -1) + 1; lines = [f[n % f.length]]; }
   }
-  if (who === "fumi" && !S.used.includes("quick")) { S.used.push("quick"); if (new Date(now()).getUTCHours() < 22 && !["dead", "other", "card"].includes(rule?.id)) lines = ["きょうは、ずいぶん早いお返事ね。", ...lines]; }
+  if (who === "fumi" && !S.used.includes("quick")) { S.used.push("quick"); if (new Date(now()).getUTCHours() < 22 && !["dead", "other", "card", "writer", "named"].includes(rule?.id)) lines = ["きょうは、ずいぶん早いお返事ね。", ...lines]; }
   const wait = S.queue.filter(j => j.do === "say" && j.who === who).reduce((a, j) => Math.max(a, j.at), 0);
   speak(who, lines, Math.max(now() + 1200, wait + 2500)); (rule?.set ?? []).forEach(flag); save();
 }
@@ -293,12 +293,58 @@ function preview(k) { if (k === S.app) seenApps[k] = copyScreen(); return seenAp
 function control() {
   if (S.locked) return; if ($(".sheet.top", phone)) return closeAll();
   const n = sheet("操作の一覧", el("div", { class: "quick" }, btn("q", null, shoot, svg(I.cam), "画面を撮る"), btn("q", null, () => { closeAll(); lock(); }, svg("<rect x='6' y='11' width='12' height='9' rx='2'/><path d='M9 11V8a3 3 0 0 1 6 0v3'/>"), "画面を消す")),
-    el("section", { class: "proto" }, el("h3", {}, "試作の確認用"), el("p", { class: "note" }, "完成版にはありません。"), el("div", {}, btn("txt", null, () => skip(5), "5分進める"), btn("txt", null, () => skip(60), "1時間進める"), btn("txt", null, () => { sheet("最初から始めますか？", el("p", { class: "note" }, "ここまでの記録は消えます。"), btn("main", null, () => { saveOff = true; try { localStorage.removeItem(KEY()); } catch { /* 消すものがない */ } location.reload(); }, "最初から始める"), btn("txt", null, closeAll, "やめる")); }, "最初から始める"))));
+    btn("line give", null, askGive, el("b", {}, "この電話を返しに行く"), el("small", {}, "30日の17時まで")),
+    el("section", { class: "proto" }, el("h3", {}, "試作の確認用"), el("p", { class: "note" }, "完成版にはありません。"), el("div", {}, btn("txt", null, skipNext, "次の便りまで進める"), btn("txt", null, () => skip(60), "1時間進める"), btn("txt", null, askAgain, "最初から始める"))));
   n.classList.add("top");
 }
-function skip(min) { closeAll(); S.wall -= min * 60000; pump(); toast(`${min >= 60 ? "1時間" : min + "分"}進めました`); }
-function finish() {
-  sheet("試作はここまでです", el("p", { class: "note" }, "最初の夜は、ここで終わりです。このあとも、ほかのアプリを見たり、返事を書いたりできます。"), btn("main", null, closeAll, "電話に戻る"));
+function skip(min) { closeAll(); S.wall -= min * 60000; pump(); if (!S.over) toast("時間を進めました"); }
+function skipNext() { const j = S.queue.find(x => x.do !== "read"); skip(j ? Math.max((j.at - now()) / 60000, 0) + .02 : 60); }
+const askAgain = () => sheet("最初から始めますか？", el("p", { class: "note" }, "ここまでの記録は消えます。"), btn("main", null, again, "最初から始める"), btn("txt", null, closeAll, "やめる"));
+function again() { saveOff = true; try { localStorage.removeItem(KEY()); localStorage.removeItem(KEY() + ":back"); } catch { /* 消すものがない */ } location.reload(); }
+
+// ---- 電話を返す ----
+function askGive() {
+  const come = S.flags.includes("a-come");
+  sheet("電話を返しに行く", el("p", { class: "note" }, "返したあとは、この電話からメッセージを送れません。伝え忘れたことは、ありませんか。"), btn("main", null, () => giveBack("shop"), "修理店へ返しに行く"),
+    come ? btn("main", null, () => giveBack("akari"), "駅で、灯さんに渡す") : null, btn("txt", null, closeAll, "まだ持っている"));
+}
+function giveBack(to) {
+  closeAll(); S.wall = Date.now(); save(); try { localStorage.setItem(KEY() + ":back", JSON.stringify(S)); } catch { /* 戻れなくても、先へは進める */ }
+  const id = R.endingOf(S, to); S.over = { id, n: 0 }; S.queue = []; save(); phone = null; scr = null;
+  const lines = story.returning[to === "akari" ? "akari" : S.flags.includes("confessed") ? "shopK" : "shop"], early = R.dayOf(now()) !== R.dayOf(R.parseTime(story.deadline));
+  scene(early ? [story.returning.early, ...lines] : lines, "自分の電話の電源を入れる", epilogue);
+}
+// 1行ずつ進む、短い場面
+function scene(lines, end, then, top = null) {
+  const line = i => { const last = i === lines.length - 1; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "scene" }, last ? top : null, lines.slice(0, i + 1).map((t, k) => el("p", { class: k === i ? "in" : "" }, t)), btn("ask", null, () => last ? then() : line(i + 1), last ? end : "……")))); $(".ask").focus({ preventScroll: true }); };
+  line(0);
+}
+
+// ---- 戻ってきた自分の電話 ----
+// 後日の便りが、日付を追って届く。who のない日は、だれからも届かない
+function epilogue() {
+  const mails = R.mailsOf(story, S, S.over.id), m = mails[S.over.n]; if (!m) return theEnd();
+  const [day, time] = m.at.split(" "), who = m.who, step = () => { S.over.n++; save(); dark(epilogue); };
+  const color = { "灯": "#d08a2e", "柏木": "#3b6ea5", "立花ふみ": "#b5654a" }[who] ?? "#5b6b7c", mark = who && face({ color, face: who[0] });
+  const note = el("div", { class: "l-notes" }), go = btn("l-open", null, () => who ? read() : step(), who ? "押して開く" : "画面を消す"), top = el("div", { class: "lock own" }, el("div", { class: "l-top" }, el("span", {}, day), el("b", {}, time)), note, go);
+  shell(top); if (who) { go.disabled = true; setTimeout(() => { note.append(el("div", { class: "l-note in" }, mark, el("span", {}, el("b", {}, who), el("span", {}, m.say.at(-1))))); go.disabled = false; go.focus({ preventScroll: true }); }, 900); }
+  function read() {
+    const before = mails.slice(0, S.over.n).filter(x => x.who === who), all = [...before, m];
+    const body = el("div", { class: "scroll thread", tabIndex: 0, "aria-label": who + "からのメッセージ" }, el("div", { class: "in" }, all.flatMap(x => [el("p", { class: "day" }, x.at.split(" ")[0]), x.photo ? el("div", { class: "msg" }, face({ color, face: who[0] }), el("img", { class: "sent", src: BASE + "photos/" + x.photo, alt: x.alt })) : null, x.say.map((t, i) => el("div", { class: "msg" + (i || x.photo ? " cont" : "") }, face({ color, face: who[0] }), el("span", { class: "bb" }, t), el("small", {}, x.at.split(" ")[1])))])));
+    shell(el("section", { class: "screen app-talk" }, el("header", { class: "bar" }, el("h1", {}, who)), body, btn("main off", null, step, "画面を消す")), time); body.scrollTop = body.scrollHeight;
+  }
+}
+const shell = (body, time) => { app.replaceChildren(el("div", { class: "desk dark table" }, phone = el("div", { class: "phone mine" }, el("div", { class: "status" }, el("b", {}, time ?? ""), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"))), body))); fit(); };
+function dark(then) { shell(el("div", { class: "lock off" })); setTimeout(then, 1300); }
+function theEnd() {
+  phone = null; let kept = false; try { kept = !!localStorage.getItem(KEY() + ":back"); } catch { /* 戻れない */ }
+  app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "scene fin" }, el("h1", {}, story.title), el("p", {}, `結末「${story.endings[S.over.id].name}」`), btn("ask", null, truth, "物語の全容を読む"),
+    kept ? btn("ask sub", null, () => { S = JSON.parse(localStorage.getItem(KEY() + ":back")); S.wall = Date.now(); S.ms = Math.min(S.ms, R.parseTime(story.deadline) - now0 - 3600000); S.locked = true; save(); boot(); }, "電話を返す前に戻る") : null, btn("ask sub", null, again, "受付票からもう一度"))));
+}
+function truth() {
+  const t = story.truth;
+  app.replaceChildren(el("div", { class: "desk" }, el("article", { class: "slip truth" }, el("header", {}, el("h1", {}, t.title), el("span", {}, story.title)), el("p", { class: "tiny" }, t.warn), el("section", { class: "yours" }, el("h2", {}, `あなたの結末　${story.endings[S.over.id].name}`), el("p", {}, story.endings[S.over.id].yours)),
+    t.parts.map(([h, b]) => el("section", {}, el("h2", {}, h), b.split("\n").map(x => el("p", {}, x)))), el("section", {}, el("h2", {}, "手がかりの、本当の意味"), el("dl", {}, t.clues.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]))), btn("ask", null, theEnd, "閉じる")))); scrollTo(0, 0); app.scrollTop = 0;
 }
 
 // ---- ロック画面 ----
@@ -332,12 +378,11 @@ function reception() {
     el("label", { htmlFor: "why" }, "故障の状況"), why, el("div", { class: "chips" }, f.faults.map(t => btn("chip", null, () => { why.value = t; }, t))),
     el("p", { class: "dt" }, "お渡し予定", el("b", {}, "12月30日（火）17時まで")),
     el("button", { type: "submit", class: "ask" }, `「${f.ask}」と聞く`)),
-    el("div", { class: "outside" }, usable ? el("label", {}, box, ` 用意した返事がない話題のとき、設定済みの${ai.label}に返事を作ってもらう（あなたの書いた文が${ai.label}に送られ、利用枠や料金がかかります）`) : null, el("p", {}, "「代替機」の試作です。遊べるのは最初の夜だけです。記録は、このブラウザの中にだけ残ります。"))));
+    el("div", { class: "outside" }, usable ? el("label", {}, box, ` 用意した返事がない話題のとき、設定済みの${ai.label}に返事を作ってもらう（あなたの書いた文が${ai.label}に送られ、利用枠や料金がかかります）`) : null, el("p", {}, "「代替機」の試作です。記録は、このブラウザの中にだけ残ります。"))));
 }
 function start(name, fault, useAI) {
   S = { v: 1, edition: story.edition, name, fault, ai: useAI, ms: 0, wall: Date.now(), on: false, locked: true, flags: [], used: [], fired: [], cycle: {}, msgs: {}, seen: {}, done: {}, queue: [], shots: [], memos: [], nagi: [], app: null, nav: {}, recent: [] };
-  const line = i => { const last = i === story.counter.length - 1; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "scene" }, last ? el("div", { class: "hand" }, rear()) : null, story.counter.slice(0, i + 1).map((t, k) => el("p", { class: k === i ? "in" : "" }, t)), btn("ask", null, () => last ? night() : line(i + 1), last ? "受け取る" : "……")))); $(".ask").focus({ preventScroll: true }); };
-  line(0);
+  scene(story.counter, "受け取る", night, el("div", { class: "hand" }, rear()));
 }
 function night() {
   app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "scene" }, el("p", { class: "in" }, "家に帰って、夕飯をすませた。"), el("p", { class: "in" }, "借りた電話の電源を、まだ入れていない。"), btn("ask", null, () => { S.on = true; S.wall = Date.now(); arm(); save(); boot(); }, "電源を入れる")))); $(".ask").focus({ preventScroll: true });
@@ -350,11 +395,11 @@ function boot() {
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); render(); if (S.locked) lockView(); fit(); pump();
 }
 // パソコンでは、机に置いた1台として見せる。画面が低いときは、全体を縮める
-function fit() { const vv = visualViewport, h = vv?.height ?? innerHeight; document.documentElement.style.setProperty("--vh", h + "px"); if (!phone) return; const wide = innerWidth > 560; phone.style.zoom = ""; if (wide) phone.style.zoom = Math.min(1, (h - 32) / 844); else scrollTo(0, 0); if (here()?.k === "thread" && document.activeElement?.tagName === "TEXTAREA") toEnd(); }
+function fit() { const vv = visualViewport, h = vv?.height ?? innerHeight; document.documentElement.style.setProperty("--vh", h + "px"); if (!phone) return; const wide = innerWidth > 560; phone.style.zoom = ""; if (wide) phone.style.zoom = Math.min(1, (h - 32) / 844); else scrollTo(0, 0); if (!S.over && here()?.k === "thread" && document.activeElement?.tagName === "TEXTAREA") toEnd(); }
 addEventListener("resize", fit); visualViewport?.addEventListener("resize", fit);
 document.addEventListener("visibilitychange", () => { pump(); save(); }); addEventListener("pagehide", save);
 // ブラウザの「戻る」でページを離れてしまわないように、電話の「戻る」として受けとめる
-addEventListener("popstate", () => { if (phone) { back(); history.pushState(1, ""); } });
+addEventListener("popstate", () => { if (phone) { if (!S.over) back(); history.pushState(1, ""); } });
 
 const get = async (u, k) => { const r = await fetch(BASE + u); if (!r.ok) throw Error(u); return r[k](); };
 try {
@@ -362,6 +407,6 @@ try {
   for (const p of story.people) H[p.id] = (await Promise.all(p.talk.map(t => get(`talk/${t}.txt`, "text")))).flatMap(R.parseTalk);
   try { ai = await connectAI(); } catch { ai = null; }
   history.replaceState(0, ""); history.pushState(1, "");
-  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; arm(); boot(); } else { S = null; reception(); }
+  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; if (S.over) epilogue(); else { arm(); boot(); } } else { S = null; reception(); }
   setInterval(pump, 500);
 } catch (e) { console.error(e); app.replaceChildren(el("p", { class: "fail" }, "読み込めませんでした。ページを開き直してください。")); }
