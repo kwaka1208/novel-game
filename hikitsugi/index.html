@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>引き継いだMac</title>
+<meta name="claude:search" content="ブラウザで遊ぶミステリーのテキストアドベンチャー。Mac風のデスクトップで、ブラウザ、ファインダー、メール、メモを操作し、真相を推理する。気づいたことをメールやチャットで登場人物に自由な言葉で伝えると、話が進む。夜の港を描いた画面で、Macの中のAIにヒントを聞くこともできる。結末は8通り。インタラクティブノベル、推理ゲーム。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="海辺の郷土資料館。前任者から引き継いだMacに、名前のないメールが届く。Mac風の画面を自由に操作し、メールとチャットで真相に近づくミステリー。">
+<meta name="theme-color" content="#143c44">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<!-- 公開先のURLが変わったら、og:url と og:image も直す -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="引き継いだMac">
+<meta property="og:description" content="海辺の郷土資料館。前任者から引き継いだMacに、名前のないメールが届く。Mac風の画面を自由に操作し、メールとチャットで真相に近づくミステリー。">
+<meta property="og:url" content="https://kwaka1208.github.io/novel-game/hikitsugi/">
+<meta property="og:image" content="https://kwaka1208.github.io/novel-game/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="夜の港と灯台の絵に、題名「引き継いだMac」と「ブラウザで遊ぶミステリー」の文字。名前のない差出人から「写真を、元に戻してください」というメールの通知が届いている。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;600&family=Shippori+Mincho:wght@500;700&family=Zen+Maru+Gothic:wght@700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../engine.css">
+</head>
+<body data-story="hikitsugi">
+<svg id="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1d4a52"/><stop offset=".62" stop-color="#5f8788"/><stop offset="1" stop-color="#e3a58f"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#b98579"/><stop offset=".25" stop-color="#3f6a6e"/><stop offset="1" stop-color="#123238"/></linearGradient>
+  </defs>
+  <rect width="1600" height="640" fill="url(#sky)"/>
+  <circle cx="1180" cy="170" r="46" fill="#f7e6d2"/><circle cx="1200" cy="158" r="42" fill="#2b5860"/>
+  <g fill="#f7e6d2"><circle cx="210" cy="120" r="3"/><circle cx="420" cy="70" r="2"/><circle cx="640" cy="170" r="2.5"/><circle cx="860" cy="90" r="2"/><circle cx="1420" cy="110" r="2.5"/><circle cx="1010" cy="230" r="2"/><circle cx="330" cy="250" r="2"/></g>
+  <path d="M0 640V560Q150 500 300 545T620 560T900 600L1000 640z" fill="#35595d"/>
+  <rect y="630" width="1600" height="370" fill="url(#sea)"/>
+  <path class="beam" d="M1352 452L520 330V440z" fill="#fff3df" opacity=".2"/>
+  <path d="M1180 640Q1260 590 1360 588T1600 560V700H1180z" fill="#1b3a3f"/>
+  <path d="M1328 590L1338 478H1368L1378 590z" fill="#f3e4d3"/><path d="M1333 540h40l2 22h-44z" fill="#c4553f"/><rect x="1336" y="440" width="34" height="28" fill="#fff3df"/><path d="M1330 440L1353 418L1376 440z" fill="#c4553f"/><rect x="1328" y="468" width="50" height="9" fill="#1b3a3f"/>
+  <g fill="#1f4045"><path d="M110 640V560L190 530L270 560V640z"/><path d="M290 640V480h46v160zM284 480L313 452L342 480z"/><path d="M360 640V575h120v65z"/></g>
+  <circle cx="313" cy="506" r="15" fill="#fff3df"/><path d="M313 506L306 511M313 506L322 504" stroke="#1f4045" stroke-width="3"/>
+  <g fill="#fff3df"><rect x="140" y="580" width="16" height="18"/><rect x="380" y="592" width="14" height="14"/><rect x="430" y="592" width="14" height="14"/></g>
+  <g stroke="#f3c8b2" stroke-width="3" opacity=".5"><path d="M250 670h140M480 690h210M760 664h110M930 700h230M300 730h90M1180 740h160"/></g>
+  <g fill="#0e272c" transform="translate(270 40)"><path d="M640 742h190l-30 42H672z"/><path d="M735 742V640l60 84h-60z"/></g>
+</svg>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="note" role="status" aria-live="polite"></div>
+<noscript>このゲームを動かすには、JavaScriptを有効にしてください。</noscript>
+<script type="module" src="../engine.js"></script>
+</body>
+</html>

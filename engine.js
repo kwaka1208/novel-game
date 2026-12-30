@@ -21,6 +21,7 @@ const store = {
 };
 
 let story, S, ai = null, base = "";
+const ROOT = new URL(".", import.meta.url).href;
 let tabs = {}, tab = "start", person = null, busy = null, front = "web", playing = false;
 const drafts = {};
 const save = () => { if (S && playing) store.set(S); };
@@ -558,7 +559,7 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys"))
 // 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる（claude.ai の中では、ログイン画面の手前）。あとからは、ログイン画面のボタンで読み返せる
 function intro(next = () => lock(true), label = story.intro.button) {
   const n = story.intro;
-  app.replaceChildren(el("div", { class: "intro" }, el("div", {}, series(), el("p", { class: "name" }, document.title), el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => next() }, label)))); $("#enter").focus({ preventScroll: true, focusVisible: false });
+  app.replaceChildren(el("div", { class: "intro" }, el("div", {}, toTop(), el("p", { class: "name" }, document.title), el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => next() }, label)))); $("#enter").focus({ preventScroll: true, focusVisible: false });
 }
 // ログイン画面。机の上の付せんを見せる
 function lock(told = false) {
@@ -574,25 +575,25 @@ function gate() {
   playing = false; const u = ai.setup, ready = u.ready();
   const go = on => { S = null; if (many) return shelf(on); lock(true); S.ai = on; if (S.wall) store.set(S); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
-  app.replaceChildren(el("div", { class: "gate" }, series(), el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
+  app.replaceChildren(el("div", { class: "gate" }, toTop(), el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
     card("claude.ai版で遊ぶ", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiを開く")),
     card("自分のAIで遊ぶ", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。つなぐには「APIキー」（各社のサイトで作る、AIを使うための鍵）が必要です。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "つなぐAIを変える" : "AIをつなぐ")),
     card("AIなしで遊ぶ", "登場人物は、用意された返事をします。アカウントも準備もいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
-    el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。")));
+    el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。"), story.intro ? el("button", { type: "button", class: "again", id: "background", onclick: () => intro(gate, "遊び方を選ぶ") }, "物語の背景を読む") : null));
 }
-let list = [], others = [], many = false;
-// 画面のつくりがちがう作品は、ここから別のページへ移る
-const series = () => others.map((x, i) => el("a", { class: "series", href: onClaude ? x.claude : x.href }, el("b", {}, `シリーズ${i + 2}作目「${x.title}」で遊ぶ`), el("span", {}, x.blurb)));
+let list = [], many = false;
+// ゲームを選ぶページ（トップ）へ戻る。claude.ai版は1作品ずつなので出さない
+const toTop = () => onClaude ? null : el("a", { class: "to-top", href: ROOT }, "ゲームを選び直す");
 function shelf(on = null) {
   playing = false;
   app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); lock(); if (on !== null) S.ai = on; } }, x.title), "　" + x.blurb))));
 }
-async function load(id) { base = `stories/${id}/`; story = await json(base + "story.json"); S = null;
+async function load(id) { base = `${ROOT}stories/${id}/`; story = await json(base + "story.json"); S = null;
   for (const e of story.endings) for (const k of kinds(e)) e[k].mails.forEach((m, i) => story.mails.push({ ...m, id: `${e.id}:${k}:${i}`, ending: `${e.id}:${k}` })); }
 
 async function start(hot) {
   try {
-    list = await json("stories/index.json"); others = list.filter(x => onClaude ? x.claude : x.href); list = list.filter(x => !x.href); many = list.length > 1;
+    list = (await json(ROOT + "stories/index.json")).filter(x => !document.body.dataset.story || x.id === document.body.dataset.story); many = list.length > 1;
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
   if (!onClaude) { ai = await connectAI(); const old = store.get(story.id); return many || !story.intro || old?.wall && (old.edition ?? 1) === (story.edition ?? 1) ? gate() : intro(gate, "遊び方を選ぶ"); }

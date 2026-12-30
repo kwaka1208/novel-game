@@ -3,12 +3,5 @@
   "id": "hikitsugi",
   "title": "引き継ぎ",
   "blurb": "海辺の郷土資料館。前任者のMacに、匿名のメールが届く。"
- },
- {
-  "id": "daitaiki",
-  "title": "代替機",
-  "blurb": "借りたスマートフォンに、知らない人から「ごはん、食べた？」と届く。",
-  "href": "daitaiki/",
-  "claude": "https://claude.ai/artifact/7Z8gxCmY7hbVzbMvpfhqur"
  }
 ]

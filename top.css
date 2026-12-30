@@ -1,0 +1,19 @@
+/* ゲームを選ぶページ */
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#10242a;color:#f4f1e8;font:16px/1.75 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:26px 24px 22px;text-align:center}
+h1{font:700 clamp(23px,3vw,34px)/1.4 "Shippori Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
+header p{margin-top:4px;color:#c9d6d4}
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.game{position:relative;overflow:hidden;min-height:460px;display:flex;align-items:flex-end;color:#fff;text-decoration:none}
+.art{position:absolute;inset:0;width:100%;height:100%;font-family:inherit;transition:transform .6s ease}
+.game::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 38%,#071418e0 76%,#071418f5)}
+.phone::after{background:linear-gradient(#0000 38%,#170c09e0 76%,#170c09f5)}
+.words{position:relative;z-index:1;display:grid;justify-items:start;padding:24px clamp(20px,4vw,56px) clamp(24px,4vw,44px)}
+small{font-size:15px;font-weight:700}strong{font:700 clamp(32px,4.200vw,54px)/1.3 "Shippori Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
+.blurb{max-width:30em;margin:4px 0 16px}
+.go{padding:10px 24px;border-radius:99px;background:#fff;color:#10242a;font-weight:700}
+.game:hover .art{transform:scale(1.025)}.game:hover .go{background:#ffe9bd}
+.game:focus-visible{outline:4px solid #ffe9bd;outline-offset:-6px}
+@media(max-width:699px){header{padding:18px 18px 14px}header p{font-size:14px;line-height:1.6}main{grid-template-columns:1fr}.game{min-height:400px;background:#0b2026}.phone{background:#1c0f0b}.art{height:285px}.game::after{background:linear-gradient(#0000 110px,#0b2026d9 215px,#0b2026 285px)}.phone::after{background:linear-gradient(#0000 110px,#1c0f0bd9 215px,#1c0f0b 285px)}.words{padding:16px 18px 20px}.blurb{margin-bottom:10px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.art{transition:none}}

@@ -1,4 +1,4 @@
-# 引き継いだMac
+# ブラウザで遊ぶミステリー「引き継いだMac」「代替機」
 
 ブラウザに再現したMac風のデスクトップで、メールとチャットで人とやりとりしながら謎を解くミステリーです。第1話は「引き継ぎ」。物語はフォルダを足して増やせます。
 
@@ -10,12 +10,13 @@
 python3 -m http.server 8000
 ```
 
-ブラウザで http://localhost:8000 を開きます。最初のページで、claude.ai版、自分のAI（APIキーが必要）、AIなしのどれで遊ぶかを選びます。
+ブラウザで http://localhost:8000 を開きます。トップページでゲームを選ぶと、物語の背景、遊び方の選択（claude.ai版、自分のAI、AIなし）の順に進みます。
 
 ## 構成と物語の書き方
 
+- `index.html` と `top.css` はゲームを選ぶページ。作品を足すときは、ここに1枚足す。1作目の入口は `hikitsugi/index.html`、2作目の入口は `daitaiki/index.html`。
 - `engine.js` 画面、`logic.js` 規則、`ai.js` 会話AIとの接続、`api.js` 自分のAPIキーで使うときの接続。物語の中身は持たない。
-- `stories/<id>/story.json` と画像が物語。`stories/index.json` に1行足すと、題名の画面に並ぶ。
+- `stories/<id>/story.json` と画像が物語。`stories/index.json` に1行足し、`hikitsugi/index.html` と同じ形の入口を作って `data-story` にidを書く。
 - 第1話の物語の全体（背景、真相、結末、年表）は `stories/hikitsugi/STORY.md`。ゲームからは読み込まない。筋を変えるときは、先にここを直してから `story.json` に反映する。
 - 話は、人に伝えたことで進む。`insights` の `say` に、その気づきを言い当てたとみなす言葉を書く（`words` は「AかB」の組を並べ、全部に当たると成立。`to` で相手を絞れる）。`any` は、裏づけとして先に目にしているべき事実の組。見ていないと、相手は人物の `why` を返す。
 - 本文の印: `{{事実のid|文}}` は、開いたときに「見た」と記録する文（画面には印を出さない）、`[[言葉]]` は検索できる言葉（点検用）、`<<ページid|文>>` はリンク、`# ` は見出し。
@@ -45,7 +46,7 @@ python3 -m http.server 8000
 ## OGP画像とアイコン
 
 - OGP画像の元データは `design/og.svg`、アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
-- 公開先のURLが変わったら、`index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
+- 公開先のURLが変わったら、`index.html` と `hikitsugi/index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
 
 ## 会話のAI
 
@@ -60,7 +61,7 @@ python3 -m http.server 8000
 ## スマートフォンの画面で遊ぶ作品「代替機」
 
 - `phone/` が電話の画面。`phone.js` が画面、`rules.js` が規則、`phone.css` が見た目。物語の中身は持たない。会話のAIは、1作目の `ai.js` と `api.js` を使う。
-- `daitaiki/index.html` が入口で、`stories/daitaiki/` の物語を読み込む。トップページに載せるときは、`stories/index.json` に `{ "id", "title", "blurb", "href": "daitaiki/", "claude": claude.ai版のURL }` の行を足し、`index.html` の `noindex` を外し、`story.json` の `claude` にも同じURLを書く。
+- `daitaiki/index.html` が入口で、`stories/daitaiki/` の物語を読み込む。`story.json` の `intro` が背景、`claude` がclaude.ai版のURL。
 - 物語の全体は `stories/daitaiki/STORY.md`（真相と結末を含む）。筋を変えるときは、先にここを直す。
 - `story.json` の `rules` は、相手ごとに上から順に見て、最初に当てはまる返事を使う。`if` は「AかB」の組で、全部に当たると成立。`facts` は、送られた画面に写っていた事実（`data-fact`）か、連絡先（`card`）。`when` と `unless` は、`set` で付く印と、`open:相手`（読んだ）、`to:相手`（書いた）。
 - `events` は、決まった時刻（`at`）か、条件がそろってからの秒数（`after`）で起きること。`morning` は夜なら次の朝まで、`night` は日中なら夜まで待つ。
@@ -69,6 +70,6 @@ python3 -m http.server 8000
 - `returning` は電話を返す場面、`truth` は結末のあとに読める「物語の全容」。
 - 最初に遊び方（claude.ai版、自分のAPIキー、AIなし）を選ぶ。途中からは、画面上端の時計を押して「返事の作り方」で変えられる。
 - AIを使うとき、話を進める返事（`set` か `once` のある規則）は用意した文のまま。それ以外の話題は、`ai` に書いた人物の設定と、規則の `say` を中身としてAIが返事を書く。渡すのは、その段階で話してよいことだけ。`stage` は印が付くと足す知識、`after` は印が付いたあとの約束。ナギも、いまの段階のヒントだけを渡して答えさせる。つながらないときは用意した返事に戻る。
-- claude.ai版は `python3 tools/build-claude-daitaiki.py dist/daitaiki` で組み立てる。中身は同じで、入口の場所だけがちがう。場所は https://claude.ai/artifact/7Z8gxCmY7hbVzbMvpfhqur 。
+- claude.ai版は `python3 tools/build-claude.py daitaiki dist/daitaiki` で組み立てる（1作目は `hikitsugi`）。中身は同じで、入口の場所だけがちがう。場所は https://claude.ai/artifact/7Z8gxCmY7hbVzbMvpfhqur 。
 - 過去のやり取りは `talk/*.txt`。`@日時` のあとに、`<` が相手、`>` が電話の持ち主の言葉。`fumi-2.txt` は `python3 tools/make-daitaiki-talk.py` で書き出すので、直接は直さない。
 - 直したら `node tools/check-daitaiki.mjs` で、日付や件数の食い違いを確かめる。

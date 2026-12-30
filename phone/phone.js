@@ -385,17 +385,23 @@ function flip() { const n = btn("flip", "電話を表に戻す", () => n.remove(
 // ---- 遊び方を選ぶ ----
 // S がまだないあいだは、選んだ遊び方をここに置き、受付票を書いたときに S へ写す
 let way = false;
+// ゲームを選ぶページ（トップ）へ戻る。claude.ai版は1作品だけなので出さない
+const toTop = () => onClaude ? null : el("a", { class: "to-top", href: "../" }, "ゲームを選び直す");
+// 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる
+function intro(next = null) {
+  phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "intro" }, toTop(), el("p", { class: "name" }, story.title), el("h1", {}, story.intro.title), story.intro.body.map(t => el("p", {}, t)), btn("ask", null, () => gate(next), "遊び方を選ぶ")))); scrollTo(0, 0);
+}
 function gate(next = null) {
   const u = ai?.setup, ready = u?.ready(), now = S?.way ? S.ai : null;
   const go = on => { way = on; told = false; if (S) { S.ai = on; S.way = true; save(); } next ? next() : reception(); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), kids);
-  phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "gate" }, el("h1", {}, story.title), el("p", { class: "lead" }, story.lead), el("h2", { class: "pick" }, "遊び方を選んでください"),
+  phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "gate" }, el("h1", {}, story.title), el("h2", { class: "pick" }, "遊び方を選んでください"),
     onClaude ? card("Claudeと話す", "登場人物やナギが、あなたの言葉に合わせて返事をします。書いた文とこれまでのやり取りがClaudeへ送られ、あなたのClaudeの利用枠を使います。本当の名前や連絡先は書かないでください。", btn("ask", null, () => go(true), "Claudeと話す")) : null,
     !onClaude && story.claude ? card("claude.ai版で遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "ask", href: story.claude, rel: "noopener" }, "claude.aiを開く")) : null,
     u ? card("自分のAIで遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。各社のサイトで作る「APIキー」が必要です。", ready ? btn("ask", null, () => go(true), `${ai.label}で遊ぶ`) : null, btn(ready ? "ask sub" : "ask", null, () => askKey(() => go(true), () => gate(next)), ready ? "つなぐAIを変える" : "AIをつなぐ")) : null,
     card("AIなしで遊ぶ", "登場人物は、用意された返事をします。準備はいりません。最後まで遊べます。", btn("ask", null, () => go(false), "このまま遊ぶ")),
     now != null && next ? btn("txt", null, next, "変えずに戻る") : null,
-    onClaude ? null : el("p", { class: "tiny" }, "1作目は「引き継いだMac」。", el("a", { href: "../" }, "1作目を開く")))));
+    btn("txt", null, () => intro(next), "物語の背景を読む"), toTop())));
   scrollTo(0, 0);
 }
 // 自分のAPIキーを入れる画面。キーは表示せず、物語の記録にも入れない
@@ -456,6 +462,6 @@ try {
   // claude.ai の中では、つながるまで時間がかかることがある。待たずに始めて、返事を頼むときに待つ
   link = connectAI().then(a => ai = a, () => null); if (!onClaude) await link;
   history.replaceState(0, ""); history.pushState(1, "");
-  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; const on = () => { arm(); boot(); }; if (S.over) epilogue(); else if (S.way) on(); else gate(on); } else { S = null; gate(); }
+  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; const on = () => { arm(); boot(); }; if (S.over) epilogue(); else if (S.way) on(); else gate(on); } else { S = null; intro(); }
   setInterval(pump, 500);
 } catch (e) { console.error(e); app.replaceChildren(el("p", { class: "fail" }, "読み込めませんでした。ページを開き直してください。")); }
