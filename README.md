@@ -10,7 +10,7 @@
 python3 -m http.server 8000
 ```
 
-ブラウザで http://localhost:8000 を開きます。最初のページで、claude.ai版、自分のAPIキー、AIなしのどれで遊ぶかを選びます。
+ブラウザで http://localhost:8000 を開きます。最初のページで、claude.ai版、自分のAI（APIキーが必要）、AIなしのどれで遊ぶかを選びます。
 
 ## 構成と物語の書き方
 

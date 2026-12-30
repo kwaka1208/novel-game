@@ -38,7 +38,7 @@ export const SERVICES = {
     body: (model, prompt) => ({ model, max_tokens: 4000, reasoning_effort: "low", messages: [{ role: "user", content: prompt }] })
   },
   sakura: {
-    name: "さくらのAI Engine", keyName: "アカウントトークン", hint: "「UUID:シークレット」の形の文字列", get: "https://secure.sakura.ad.jp/ai/", base: "https://api.ai.sakura.ad.jp/v1",
+    name: "さくらのAI Engine", keyName: "APIキー（アカウントトークン）", hint: "「UUID:シークレット」の形の文字列", get: "https://secure.sakura.ad.jp/ai/", base: "https://api.ai.sakura.ad.jp/v1",
     models: [["gpt-oss-120b", "gpt-oss-120b（おすすめ）"], ["preview/gemma-4-31B-it", "gemma-4-31B-it（試験提供）"]],
     advice: "おすすめはgpt-oss-120b。試験提供ではない正式なモデルで、月3,000回までの無料枠があります。試験提供のモデルは、予告なく使えなくなることがあります。",
     ...chat, headers: bearer,

@@ -496,7 +496,7 @@ function askKey(chosen = null) {
     catch (x) { const s = u.services[at]; if (x.ids?.length && at === on) options(x.ids.map(i => [i, i]), x.ids[0]);
       msg.textContent = { key: `${s.keyName}が正しくないか、使えない状態です。`, busy: "混み合っています。少し待ってから、もう一度お試しください。", credit: "残高が足りないようです。", model: x.ids?.length ? "選んだモデルは、いま提供されていません。使えるモデルを並べたので、選び直してください。" : "選んだモデルを使えませんでした。" }[x.kind] ?? `${s.name}につながりませんでした。通信の状態を確かめてください。`; }
     busyNow = go.disabled = false;
-  } }, el("h2", {}, chosen ? "自分のAPIキーで遊ぶ" : "返信の作り方を選んでください"), chosen ? null : el("p", {}, ai.notice), pick, el("label", { class: "field" }, kn, key), el("p", { class: "cap" }, get), el("label", { class: "field" }, el("span", {}, "モデル"), model), advice,
+  } }, el("h2", {}, chosen ? "自分のAIで遊ぶ" : "返信の作り方を選んでください"), chosen ? null : el("p", {}, ai.notice), el("p", {}, "使いたいAIを選び、APIキーを貼りつけてください。APIキーは、このゲームからAIを使うための、あなた専用の鍵になる文字列です。下のリンクから、各社のサイトで作れます。"), pick, el("label", { class: "field" }, kn, key), el("p", { class: "cap" }, get), el("label", { class: "field" }, el("span", {}, "モデル"), model), advice,
     el("label", { class: "check" }, keep, "このブラウザにキーを覚えておく"), el("p", { class: "cap" }, "覚えない場合は、タブを閉じると消えます。共用のパソコンでは覚えさせないでください。"),
     el("p", { class: "cap" }, "書いたメール、チャット、AIへの質問が、選んだサービスへ直接送られます。料金はキーの持ち主にかかります。名前や連絡先は書かないでください。"), msg,
     el("div", { class: "row" }, go, el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => { close(); if (!chosen) setAI(false); } }, chosen ? "やめる" : "使わない（用意された返事で進む）"), had ? el("button", { class: "btn sub", type: "button", id: "forget", onclick: () => { u.forget(); close(); chosen ? gate() : setAI(false); toast("キーを消しました。"); } }, "キーを消す") : null)));
@@ -546,9 +546,9 @@ function gate() {
   const go = on => { S = null; if (many) return shelf(on); lock(true); S.ai = on; if (S.wall) store.set(S); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
   app.replaceChildren(el("div", { class: "gate" }, el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
-    card("claude.ai版", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiで遊ぶ")),
-    card("自分のAPIキー", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineのキーが使えます。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "キーを変える" : "キーを入れて遊ぶ")),
-    card("AIなし", "登場人物は、用意された返事をします。アカウントもキーもいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
+    card("claude.ai版で遊ぶ", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiを開く")),
+    card("自分のAIで遊ぶ", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。つなぐには「APIキー」（各社のサイトで作る、AIを使うための鍵）が必要です。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "つなぐAIを変える" : "AIをつなぐ")),
+    card("AIなしで遊ぶ", "登場人物は、用意された返事をします。アカウントも準備もいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
     el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。")));
 }
 let list = [], many = false;
