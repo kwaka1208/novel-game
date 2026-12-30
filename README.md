@@ -28,5 +28,6 @@ python3 -m http.server 8000
 - 事実や気づきのidを後から変えると、途中まで遊んだ記録とずれる。
 - ページは `site`（どのサイトか。`sites` に名前、見た目 `look`、上のメニュー、下の表記を書く）と `layout`（home、article、paper 縦書きの新聞、issue 広報誌、book 本、thread 掲示板）で形が決まる。
 - 挿し絵は `tools/draw-hikitsugi.py` で書き出している。
+- メールとチャットは、Command、Ctrl、Alt のどれかと Enter でも送れる。メールの Enter だけは改行。
 - 使うアプリは `apps` で選ぶ（`web` `finder` `book` `term`）。第1話はターミナルを使わないが、機能は残してあり、`"term"` を足すと出る。
 - 時計は実時間で進み、ページを閉じていたあいだも進む。次に開いたとき、そのあいだに届いた返事やメールを届いた順に並べる。返事までの秒数は人物の `delay`（`mail` と `chat`、最短と最長）、あとから届くメールは `after` で決める。`told` は「その人にその気づきを伝えたら届く」。

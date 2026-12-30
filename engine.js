@@ -326,7 +326,7 @@ function rows(list, box, none) {
     el("button", { type: "button", class: "open", "data-mail": x.id, onclick: () => goTo({ kind: "mail", id: x.id, box, toEnd: x.old && threadOf(story.mails.find(m => m.id === x.id).talk, x.id).length > 0 }) }, el("span", { class: "from" }, x.who), el("span", { class: "sub" }, el("b", {}, x.subject), el("span", {}, " - " + x.text)), el("span", { class: "date" }, x.date)))) : el("p", { class: "none" }, none));
 }
 function letter(m, n) {
-  const blank = m.openReply && el("form", { class: "compose", onsubmit: e => { e.preventDefault(); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off"); setTimeout(() => { off(); lock(); }, 2600); } }, el("p", { class: "cap" }, "To: " + m.from), el("div", { class: "write" }, el("textarea", { id: "say", "aria-label": m.from + "への返信", maxLength: 400 }), el("button", { class: "btn", type: "submit" }, "送信")));
+  const blank = m.openReply && el("form", { class: "compose", onsubmit: e => { e.preventDefault(); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off"); setTimeout(() => { off(); lock(); }, 2600); } }, el("p", { class: "cap" }, "To: " + m.from), el("div", { class: "write" }, el("textarea", { id: "say", "aria-label": m.from + "への返信", maxLength: 400 }), el("button", { class: "btn", type: "submit", title: "送信（⌘ / Ctrl / Alt + Enter）" }, "送信")));
   if (blank) setTimeout(() => blank.isConnected && blank.querySelector("textarea").focus({ preventScroll: true }), 50);
   const p = !S.end && m.talk && story.people.find(x => x.id === m.talk);
   return el("article", { class: "letter" }, el("h3", {}, m.subject, el("span", { class: "tag" }, "受信トレイ")),
@@ -358,7 +358,7 @@ function compose(p, mail, sent) {
   if (ai && S.ai === null) return el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", id: "ai-on", onclick: () => setAI(true) }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => setAI(false) }, "用意された返事で遊ぶ")));
   const input = el(mail ? "textarea" : "input", { id: "say", autocomplete: "off", maxLength: 400, placeholder: mail ? "" : "メッセージを書く", "aria-label": nameOf(p) + "への言葉", value: drafts[key] ?? "", oninput: () => drafts[key] = input.value });
   return el("form", { class: mail ? "compose" : "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; delete drafts[key]; sent?.(); send(p, t, mail); } },
-    mail ? el("p", { class: "cap" }, "To: " + nameOf(p)) : null, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit" }, "送信")));
+    mail ? el("p", { class: "cap" }, "To: " + nameOf(p)) : null, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit", title: "送信（⌘ / Ctrl / Alt + Enter）" }, "送信")));
 }
 function talk() {
   const list = story.people.filter(p => p.chat); person ??= list[0].id; const p = personOf(person);
@@ -460,6 +460,11 @@ function desktop() {
   if (!S.read.length || S.end && !S.read.some(id => story.mails.find(m => m.id === id)?.ending)) { for (const k in wins) wins[k].hidden = true; front = null; } // 起動した直後は、何も開いていない
   paintDock(); pump();
 }
+// メールとチャットは、Command、Ctrl、Alt のどれかと Enter で送れる（Mac以外でも遊べるように）。変換中の Enter では送らない
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey || e.altKey) || e.target.id !== "say" || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault(); if (!e.repeat) e.target.form.requestSubmit();
+});
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
 // ログイン画面。物語の題名や説明は出さず、机の上の付せんだけを見せる
 function lock() {
