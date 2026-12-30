@@ -122,6 +122,21 @@ function show(k) {
   for (const n in wins) wins[n].classList.toggle("front", n === k);
   paintDock();
 }
+// 窓のふち。四辺と四隅のどこをつかんでも、大きさを変えられる
+const MIN_W = 320, MIN_H = 240;
+function edges(w) {
+  return ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map(d => el("span", { class: "edge " + d, "aria-hidden": "true", onpointerdown: e => {
+    if (e.button || !wide()) return; e.preventDefault();
+    const h = e.currentTarget, x0 = e.clientX, y0 = e.clientY, desk = $(".desk").getBoundingClientRect(), l = w.offsetLeft, t = w.offsetTop, W = w.offsetWidth, H = w.offsetHeight; h.setPointerCapture(e.pointerId);
+    const move = m => {
+      const dx = Math.min(Math.max(m.clientX, 0), innerWidth) - x0, dy = Math.min(Math.max(m.clientY, desk.top), desk.bottom) - y0;
+      const nw = Math.max(MIN_W, d.includes("e") ? W + dx : d.includes("w") ? W - dx : W), nh = Math.max(MIN_H, d.includes("s") ? H + dy : d.includes("n") ? H - Math.max(dy, -t) : H);
+      Object.assign(w.style, { width: nw + "px", height: nh + "px", left: (d.includes("w") ? l + W - nw : l) + "px", top: (d.includes("n") ? t + H - nh : t) + "px" });
+    };
+    const end = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", end); h.removeEventListener("pointercancel", end); };
+    h.addEventListener("pointermove", move); h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+  } }));
+}
 function makeWin(k, title, ...body) {
   const head = el("header", {},
     el("button", { class: "red", type: "button", "aria-label": title + "を閉じる", onclick: () => { w.hidden = true; paintDock(); } }),
@@ -130,7 +145,7 @@ function makeWin(k, title, ...body) {
       if (w.dataset.big) { delete w.dataset.big; Object.assign(w.style, JSON.parse(w.dataset.was)); }
       else { w.dataset.was = JSON.stringify({ left: w.style.left, top: w.style.top, width: w.style.width, height: w.style.height }); w.dataset.big = 1; Object.assign(w.style, { left: 0, top: 0, width: "100%", height: "100%" }); }
     } }), el("h2", {}, title));
-  const w = el("section", { class: "win " + k, "aria-label": title, onpointerdown: () => front !== k && show(k), onfocusin: () => front !== k && show(k) }, head, ...body);
+  const w = el("section", { class: "win " + k, "aria-label": title, onpointerdown: () => front !== k && show(k), onfocusin: () => front !== k && show(k) }, el("div", { class: "pane" }, head, ...body)); w.append(...edges(w));
   head.addEventListener("pointerdown", e => {
     if (e.target.closest("button") || !wide()) return;
     const x = e.clientX - w.offsetLeft, y = e.clientY - w.offsetTop; head.setPointerCapture(e.pointerId);
