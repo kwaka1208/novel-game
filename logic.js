@@ -238,12 +238,28 @@ export function judge(story, S, who, text) {
 }
 export const leaks = (S, who, text) => !has(S, who.hideUntil) && (who.hideWords ?? []).some(w => text.includes(w));
 
-// AIを使わないときは、用意した質問のうち一番近いものの答えを返す
+// あいさつや相づちの種類。質問や本題には当てはまらないものだけを拾う
+export function small(raw) {
+  const t = norm(raw);
+  if (/おやすみ|寝ます|寝て|ねます|また明日|お先に|帰ります|さようなら|失礼します$/.test(t)) return "bye";
+  if (t.length > 22) return null;
+  if (/ありがと|感謝|助かり/.test(t)) return "thanks";
+  if (/すみません|ごめん|申し訳|失礼しました/.test(t)) return "sorry";
+  if (/^(こんばんは|こんにちは|おはよう|はじめまして|お疲れ|おつかれ|よろしく)/.test(t)) return "hello";
+  if (/^(いえ|いいえ|いや|ううん|ありません|ないです|特に|とくに|大丈夫)/.test(t)) return "no";
+  if (/^(はい|ええ|うん|そうです|了解|承知|わかりました|分かりました)/.test(t)) return "yes";
+  return null;
+}
+const asking = raw => /[?？]|(か|の|かな|かしら)[。!！\s]*$|教えて|なぜ|どうして|どこ|誰|だれ|いつ|何/.test(raw);
+
+// AIを使わないときの返事。あいさつ、用意した質問、わからないときの順に選び、同じ文は続けて言わない
 export function canned(story, S, who, text) {
+  const said = S.used[who.id + ":said"] ??= {}, turn = (key, lines) => { const n = said[key] = (said[key] ?? 0) + 1; return lines[(n - 1) % lines.length]; };
+  const kind = small(text); if (kind && who.small?.[kind]) return turn(kind, who.small[kind]);
   const grams = s => { const n = norm(s).replace(/(とわかりました|ですか|ますか|ください|教えて|について|のこと|でした|ました)/g, " "); const g = new Set(); for (let i = 0; i < n.length - 1; i++) if (!/\s/.test(n.slice(i, i + 2)) && !/^[ぁ-ん]{2}$/.test(n.slice(i, i + 2))) g.add(n.slice(i, i + 2)); return g; };
-  const t = grams(text); let best = null, top = 0;
-  for (const a of who.asks.filter(a => openTo(S, a))) { const g = grams(a.q); let n = 0; for (const x of t) if (g.has(x)) n++; if (n > top) { top = n; best = a; } }
-  if (best) return best.a;
-  const i = S.used[who.id + ":miss"] = (S.used[who.id + ":miss"] ?? 0) + 1;
-  return who.deflect[(i - 1) % who.deflect.length];
+  const t = grams(text), open = who.asks.filter(a => openTo(S, a));
+  let best = open.find(a => a.words && spoken(who, [{ words: a.words }], norm(text))), top = 0;
+  if (!best) for (const a of open) { const g = grams(a.q); let n = 0, solid = false; for (const x of t) if (g.has(x)) { n++; if (/^[^ぁ-ん]{2}$/.test(x)) solid = true; } if ((solid || n > 2) && n > top) { top = n; best = a; } }
+  if (best) { const n = said[best.q] = (said[best.q] ?? 0) + 1; return n === 1 ? best.a : best.more?.[n - 2] ?? turn("again", who.again); }
+  return asking(text) ? turn("unsure", who.deflect) : turn("nod", who.nod);
 }

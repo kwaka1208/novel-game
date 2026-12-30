@@ -23,7 +23,7 @@ for (const p of s.people) { [...p.asks, ...p.knows].flatMap(a => [a.needs, a.unt
 for (const e of s.endings) for (const p in e.check ?? {}) if (!s.people.some(x => x.id === p)) bad.push(`${e.id} の相手 ${p} がいない`);
 for (const e of s.endings) if (!e.say && s.leave.ending !== e.id) bad.push(`${e.id} を選ぶ言葉がない`);
 for (const i of s.insights) if (!i.say?.length) bad.push(`${i.id} を伝える言葉がない`);
-for (const p of s.people) for (const k of ["why", "stay"]) if (!p[k]) bad.push(`${p.id} に ${k} がない`);
+for (const p of s.people) for (const k of ["why", "stay", "small", "nod", "again"]) if (!p[k]) bad.push(`${p.id} に ${k} がない`);
 for (const e of s.endings) e.needs.forEach(n => ins.has(n) || bad.push(`${e.id} の条件 ${n} がない`));
 for (const p of s.people) if (!p.delay) bad.push(`${p.id} に返事までの時間がない`);
 for (const b of s.mails) if (b.told && !s.people.some(p => p.id === b.told[0] && p.reactions[b.told[1]])) bad.push(`${b.id} の told が正しくない`);

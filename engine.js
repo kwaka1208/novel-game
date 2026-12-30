@@ -381,17 +381,18 @@ function send(p, text, mail = null) {
   save(); paintView(true); toEnd(); if (mail) toast("メールを送信しました。");
 }
 async function think(p, job) {
+  const say = async q => { try { return await ai.reply(q, () => {}); } catch (e) { if (failure(e) !== "error") throw e; return await ai.reply(q, () => {}); } };
   const st = S, n = p.id + ":n", count = st.used[n] ?? 0, plain = () => job.learn.length ? p.reactions[job.learn.at(-1)] : L.canned(story, st, p, job.text);
   if (count >= story.chatLimit) { job.answer = count === story.chatLimit && !job.learn.length ? story.chatLimitLine : plain(); st.used[n] = count + 1; return; }
   st.used[n] = count + 1; asking.add(job);
   try {
     if (!job.learn.length) {
       const q = L.judge(story, st, p, job.text);
-      if (q) { const ids = ((await ai.reply(q.prompt, () => {})).match(/\d+/g) ?? []).map(x => q.list[x - 1]?.id).filter(Boolean); job.learn = L.heard(story, st, p, job.text, ids).found; st.used[p.id].push(...job.learn); }
+      if (q) { const ids = ((await say(q.prompt)).match(/\d+/g) ?? []).map(x => q.list[x - 1]?.id).filter(Boolean); job.learn = L.heard(story, st, p, job.text, ids).found; st.used[p.id].push(...job.learn); }
     }
     const after = { ...st, insights: [...st.insights, ...job.learn], chats: { ...st.chats, [p.id]: st.chats[p.id].slice(0, -1) } };
-    const text = (await ai.reply(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), must: job.learn.length ? p.reactions[job.learn.at(-1)] : "" }), () => {})).trim().replace(/^「([^「」]*)」$/, "$1");
-    job.answer = !text || L.leaks(after, p, text) ? (job.learn.length ? plain() : p.deflect[count % p.deflect.length]) : text;
+    const text = (await say(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), must: job.learn.length ? p.reactions[job.learn.at(-1)] : "" }))).trim().replace(/^「([^「」]*)」$/, "$1");
+    job.answer = !text || L.leaks(after, p, text) ? plain() : text;
   } catch (e) {
     const why = failure(e); job.answer = plain(); if (why === "denied") st.ai = false;
     if (st === S) toast(why === "denied" ? "Claudeを使わない設定になったので、用意された返事で続けます。" : why === "busy" ? "Claudeが混み合っているか、利用枠の上限に達しています。今回は用意された返事になります。" : "Claudeにつながらなかったので、今回は用意された返事になります。");
@@ -429,7 +430,7 @@ function finish(id) {
   S = next; store.set(S); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off");
   setTimeout(() => { off(); lock(); }, 2600);
 }
-const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
+const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai || null, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
 function restore() {
   const seen = story.endings.flatMap(e => ["part", "full"].filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
   dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、メモは消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.length * 2}：${seen.join("")}` : ""].filter(Boolean),
@@ -458,7 +459,7 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys"))
 function lock() {
   if (playing) save(); playing = false; S ??= store.get(story.id) ?? L.newState(story); const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
-    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai === null && !S.end) askAI(); } }, "ログイン")),
+    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai !== true && !S.end) askAI(); } }, "ログイン")),
     S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null));
 }
 let list = [], many = false;
