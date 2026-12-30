@@ -142,6 +142,7 @@ function makeWin(k, title, ...body) {
 const unread = () => L.mails(story, S).filter(m => !S.read.includes(m.id) || S.fresh[m.id]).length;
 const chatNew = () => story.people.reduce((n, p) => n + (S.fresh["chat:" + p.id] ?? 0), 0);
 function paintDock() {
+  if (playing) S.open = Object.keys(wins).filter(k => k !== "doc" && !wins[k].hidden).sort((a, b) => wins[a].style.zIndex - wins[b].style.zIndex);
   const d = $(".dock"); if (!d) return; const on = $("#front"); if (on) on.textContent = !wins[front] || wins[front].hidden ? "" : APPS[front === "doc" ? "finder" : front].name;
   d.replaceChildren(...apps().map(k => {
     const a = APPS[k], n = k === "web" ? unread() + chatNew() : 0, icon = el("span"); icon.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${a.icon}</svg>`;
@@ -511,10 +512,12 @@ function bar() {
     el("div", { hidden: true }, item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
 }
 function desktop() {
-  playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now();
+  playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now(); const open = S.open ?? [];
   app.replaceChildren(bar(), el("div", { class: "desk" }, story.sticky ? el("div", { class: "sticky" }, story.sticky.map(t => el("p", {}, t))) : null), el("nav", { class: "dock", "aria-label": "アプリ" }));
   const make = { web: makeWeb, finder: makeFinder, book: makeBook, aide: makeAide, term: makeTerm }; $(".desk").append(...apps().map(k => make[k]()), makeDoc()); front = "web"; layout(); paintFinder(); paintView(); show("web");
-  if (!S.read.length || S.end && !S.read.some(id => story.mails.find(m => m.id === id)?.ending)) { for (const k in wins) wins[k].hidden = true; front = null; } // 起動した直後は、何も開いていない
+  if (!S.read.length || S.end && !S.read.some(id => story.mails.find(m => m.id === id)?.ending)) open.length = 0;
+  // 初めて起動したときは、何も開かず、机の付せんを見せる。続きからなら、開いていた窓だけを、重なりの順に戻す
+  for (const k in wins) wins[k].hidden = true; front = null; open.filter(k => wins[k]).forEach(show);
   paintDock(); pump();
 }
 // メールとチャットは、Command、Ctrl、Alt のどれかと Enter で送れる（Mac以外でも遊べるように）。変換中の Enter では送らない
