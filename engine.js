@@ -18,7 +18,7 @@ const store = {
 };
 
 let story, S, ai = null, base = "";
-let tabs = {}, tab = "start", picked = [], person = null, busy = null, front = "web", playing = false;
+let tabs = {}, tab = "start", person = null, busy = null, front = "web", playing = false;
 const drafts = {};
 const save = () => { if (S && playing) store.set(S); };
 
@@ -36,22 +36,30 @@ function stamp(ms) {
 const clock = () => Object.values(stamp(S.ms)).join(" ");
 const short = ms => { const a = stamp(ms); return a.day === stamp(S.ms).day ? a.time : a.day; };
 const later = ([a, b]) => (a + Math.random() * (b - a)) * 1000;
-let last = 0, beat = 0;
+let beat = 0;
+// 町の時間は現実と同じだけ進む。ページを閉じていた時間も、S.wall（最後に見た現実の時刻）との差で足す
+const away = () => S.wall ? Math.max(Date.now() - S.wall, 0) : 0;
 function pump() {
-  const now = Date.now(), gone = Math.min(Math.max(now - last, 0), 300000); last = now; // パソコンが眠っていた時間は数えない
-  if (!playing || !S) return;
-  S.ms += gone; const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
-  // 条件がそろったメールは、少し間を置いて届く
-  for (const m of story.mails) if (L.mailReady(S, m) && S.arrived[m.id] == null) {
-    S.sched[m.id] ??= S.ms + later(m.after ?? [120, 300]);
-    if (S.sched[m.id] <= S.ms) { S.arrived[m.id] = S.ms; notify(story.mailName, m.from, m.subject); repaintMail(); }
+  if (!S) return;
+  if (!playing) { const n = $(".login .time"); if (n) { const t = stamp(S.ms + away()); n.textContent = t.time; $(".login .day").textContent = t.day; } return; }
+  const goal = S.ms + away(); S.wall = Date.now();
+  if (!S.end) for (let n = 0; n < 200; n++) { // 離れていたあいだの出来事を、起きた順にたどる
+    for (const m of story.mails) if (L.mailReady(S, m) && S.arrived[m.id] == null) S.sched[m.id] ??= S.ms + later(m.after ?? [120, 300]);
+    const next = [...story.mails.filter(m => S.sched[m.id] != null && S.arrived[m.id] == null).map(m => ({ m, at: S.sched[m.id] })), ...S.pending.filter(ready).map(job => ({ job, at: job.due }))].filter(x => x.at <= goal).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    S.ms = Math.max(S.ms, next.at);
+    if (next.job) deliver(next.job); else { S.arrived[next.m.id] = next.at; notify(story.mailName, next.m.from, next.m.subject); repaintMail(); }
   }
-  for (const job of S.pending.filter(j => j.due <= S.ms)) {
-    if (job.answer == null) { if (asking.has(job)) continue; job.answer = L.canned(story, S, personOf(job.who), job.text); }
-    deliver(job);
-  }
+  S.ms = goal; const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
   const typing = S.pending.some(j => !j.mail && j.due - S.ms < 9000); if (typing !== wasTyping) { wasTyping = typing; if (tab === "talk") paintThread(); }
   if (++beat % 10 === 0) save();
+}
+// 返事の文が用意できているか。作っている途中で閉じられたときは、もう一度だけ作り直す
+function ready(job) {
+  if (job.answer != null) return true; if (asking.has(job) || job.due > S.ms + 60000 && !job.again) return false;
+  const p = personOf(job.who);
+  if (ai && S.ai === true && !job.again) { job.again = true; think(p, job); return job.answer != null; }
+  job.answer = job.learn?.length ? p.reactions[job.learn.at(-1)] : L.canned(story, S, p, job.text); return true;
 }
 let wasTyping = false;
 let noteTimer;
@@ -60,17 +68,9 @@ function notify(appName, who, text) {
   clearTimeout(noteTimer); noteTimer = setTimeout(() => n.classList.remove("on"), 7000); paintDock(); paintTabs(); save();
 }
 
-function addClue(id) {
-  if (!S.clues.includes(id)) { S.clues.push(id); toast("手帳に書きとめました：" + story.clues[id].text); tick(); save(); paintBook(); paintDock(); }
-  document.querySelectorAll(`[data-clue="${id}"]`).forEach(n => n.classList.add("got"));
-}
-function addInsights(ids) {
-  const fresh = ids.filter(i => !S.insights.includes(i)); if (!fresh.length) return;
-  S.insights.push(...fresh); picked = []; tick();
-  toast("気づき：" + fresh.map(i => story.insights.find(x => x.id === i).title).join("／"));
-  save(); paintBook(); paintDock(); paintTabs();
-  if (tab === "talk" || (tab === "mail" && here()?.reply)) paintView(true);
-}
+// 目にした事実は、印を付けずに覚えておく。人に話したとき、根拠を見たうえでの話かどうかに使う
+function see(id) { if (!S.clues.includes(id)) S.clues.push(id); }
+function learn(ids) { S.insights.push(...ids.filter(i => !S.insights.includes(i))); }
 
 // ---- 本文の印を、押せる部品に変える ----
 function rich(text) {
@@ -78,23 +78,21 @@ function rich(text) {
   const re = /\{\{(\w+)\|(.*?)\}\}|\[\[(.*?)\]\]|<<(\w+)\|(.*?)>>/;
   for (let m; (m = re.exec(rest)); rest = rest.slice(m.index + m[0].length)) {
     if (m.index) out.push(rest.slice(0, m.index));
-    if (m[1]) out.push(clueButton(m[1], m[2]));
+    if (m[1]) { see(m[1]); out.push(m[2]); }
     else if (m[3]) out.push(m[3]); // 調べられる言葉。押しても動かず、読む人が自分で検索する
     else { const to = m[4]; out.push(el("button", { class: "lk", type: "button", onclick: () => goTo({ kind: "page", id: to }) }, m[5])); }
   }
   if (rest) out.push(rest); return out;
 }
-function clueButton(id, text) {
-  // 長い文も自然に折り返すよう、buttonではなくspanを使い、キーボードでも押せるようにする
-  const hit = e => { if (e.type === "click" || e.key === "Enter" || e.key === " ") { e.preventDefault(); addClue(id); } };
-  return el("span", { class: "clue" + (S.clues.includes(id) ? " got" : ""), role: "button", tabIndex: 0, "data-clue": id, title: "手帳に書きとめる", onclick: hit, onkeydown: hit }, text);
-}
-function photo(p) {
-  return [el("div", { class: "photo" }, el("img", { src: base + p.src, alt: p.alt }),
-    (p.spots ?? []).map(s => el("button", { type: "button", class: S.clues.includes(s.clue) ? "got" : "", "data-clue": s.clue, "aria-label": s.label + "を調べる", title: s.label, style: `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`, onclick: () => addClue(s.clue) }))),
-  p.spots ? el("p", { class: "cap" }, "気になるところを押すと、詳しく見られます。") : ""];
-}
 const lines = body => body.map(t => t.startsWith("# ") ? el("h3", {}, t.slice(2)) : el("p", {}, rich(t)));
+function photo(p) {
+  (p.spots ?? []).forEach(s => see(s.clue));
+  const box = el("button", { type: "button", class: "photo", "aria-label": p.alt + "。押すと拡大", onclick: e => {
+    const r = box.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; if (!box.classList.toggle("near") || !e.detail) return;
+    let v = box.parentElement; while (v && !/auto|scroll/.test(getComputedStyle(v).overflowY)) v = v.parentElement; if (!v) return; // 押したところを真ん中に
+    const b = box.getBoundingClientRect(), w = v.getBoundingClientRect(); v.scrollLeft += b.left + b.width * fx - w.left - w.width / 2; v.scrollTop += b.top + b.height * fy - w.top - w.height / 2;
+  } }, el("img", { src: base + p.src, alt: "" })); return [box];
+}
 
 // ---- 窓 ----
 const APPS = {
@@ -138,10 +136,10 @@ function makeWin(k, title, ...body) {
 const unread = () => L.mails(story, S).filter(m => !S.read.includes(m.id) || S.fresh[m.id]).length;
 const chatNew = () => story.people.reduce((n, p) => n + (S.fresh["chat:" + p.id] ?? 0), 0);
 function paintDock() {
-  const d = $(".dock"); if (!d) return;
+  const d = $(".dock"); if (!d) return; const on = $("#front"); if (on) on.textContent = !wins[front] || wins[front].hidden ? "" : APPS[front === "doc" ? "finder" : front].name;
   d.replaceChildren(...apps().map(k => {
     const a = APPS[k], n = k === "web" ? unread() + chatNew() : 0, icon = el("span"); icon.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${a.icon}</svg>`;
-    return el("button", { type: "button", "aria-pressed": String(front === k && !wins[k].hidden), "data-app": k, onclick: () => { show(k); if (k === "term" && wide()) $("#cmd").focus(); } }, icon, a.name, n ? el("span", { class: "badge", "aria-label": `未読${n}件` }, String(n)) : null);
+    return el("button", { type: "button", "aria-pressed": String(!!wins[k] && front === k && !wins[k].hidden), "data-app": k, onclick: () => { show(k); if (k === "term" && wide()) $("#cmd").focus(); } }, icon, a.name, n ? el("span", { class: "badge", "aria-label": `未読${n}件` }, String(n)) : null);
   }));
 }
 
@@ -167,12 +165,12 @@ function command(line) {
     if (o.t != null) out.append(el("p", {}, rich(o.t)));
     else if (o.dir) out.append(el("p", { class: "item" }, el("b", {}, o.dir), el("small", {}, `フォルダ（${o.n}つ）`)));
     else if (o.file) {
-      const f = o.file, part = (id, t) => id ? clueButton(id, t) : t;
+      const f = o.file, part = (id, t) => { if (id) see(id); return t; };
       out.append(el("p", { class: "item" }, el("b", {}, L.leaf(f.path).replace(/\.\w+$/, "")), o.quote != null ? el("small", {}, o.quote) : el("small", {}, part(f.dateClue, f.date), "　変更した人：", part(f.byClue, f.by))));
     } else if (o.go) o.go.forEach(c => out.append(el("p", { class: "try" }, c)));
     else if (o.show) {
       const f = o.show; out.append(el("p", {}, `【${L.leaf(f.path).replace(/\.\w+$/, "")}】`)); if (f.photo) out.append(...photo(f.photo)); out.append(...lines(f.body));
-      if (f.grants) addInsights([f.grants]);
+     
     }
   }
   const go = () => out.scrollTop = top.offsetTop - out.offsetTop - 8; go(); out.querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", go, { once: true }));
@@ -204,7 +202,7 @@ function paintFinder() {
   if (F.at === "recent") { list.replaceChildren(el("div", { class: "acts" }, story.history.map(t => el("p", {}, rich(t))))); info.replaceChildren(el("span", {}, `${story.history.length}項目`)); return; }
   const items = F.at === "home" ? [...dirs.map(d => ({ dir: d })), ...all.filter(f => !top(f)).map(f => ({ f }))]
     : F.at === "search" ? L.searchFiles(story, S, F.q).map(x => ({ f: x.file, quote: x.quote })) : all.filter(f => top(f) === F.at).map(f => ({ f }));
-  const part = (id, x) => id ? clueButton(id, x) : x;
+  const part = (id, x) => { if (id) see(id); return x; };
   const detail = it => {
     F.sel = it.dir ?? it.f.path; list.querySelectorAll("[role=row][data-item]").forEach(n => n.setAttribute("aria-selected", String(n.dataset.item === F.sel)));
     info.replaceChildren(el("span", {}, it.dir ? it.dir : title(it.f), el("small", {}, it.dir ? "フォルダ" : it.quote || `変更日 ${it.f.date}　変更した人 ${it.f.by}`)),
@@ -213,7 +211,7 @@ function paintFinder() {
   const open = it => { if (it.dir) return goDir(it.dir); if (it.f.deleted) return toast("ごみ箱の書類は、戻すと開けます。"); openDoc(it.f.key); };
   const row = it => {
     const f = it.f, tap = matchMedia("(hover:none)").matches;
-    return el("div", { role: "row", class: "frow" + (secret(it.dir ?? top(f)) ? " dim" : ""), tabIndex: 0, "data-item": it.dir ?? f.path, "aria-selected": "false", onclick: e => { detail(it); if (tap && !e.target.closest(".clue")) open(it); }, ondblclick: e => { if (!tap && !e.target.closest(".clue")) open(it); }, onkeydown: e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); detail(it); open(it); } } },
+    return el("div", { role: "row", class: "frow" + (secret(it.dir ?? top(f)) ? " dim" : ""), tabIndex: 0, "data-item": it.dir ?? f.path, "aria-selected": "false", onclick: e => { detail(it); if (tap) open(it); }, ondblclick: e => { if (!tap) open(it); }, onkeydown: e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); detail(it); open(it); } } },
       el("span", { role: "gridcell" }, f ? fileIcon(f) : icon("dir"), el("span", {}, f ? title(f) : it.dir)), el("span", { role: "gridcell" }, f ? part(f.dateClue, f.date) : "--"), el("span", { role: "gridcell" }, f ? part(f.byClue, f.by) : "--"));
   };
   list.replaceChildren(el("div", { role: "row", class: "frow fhead" }, ["名前", "変更日", "変更した人"].map(x => el("span", { role: "columnheader" }, x))), ...items.map(row));
@@ -224,7 +222,7 @@ function paintFinder() {
 function openDoc(key) {
   const f = L.files(story, S).find(x => x.key === key); tick(); save();
   const body = wins.doc.querySelector(".paper"); wins.doc.querySelector("h2").textContent = title(f); wins.doc.classList.toggle("pic", !!f.photo);
-  body.replaceChildren(...(f.photo ? photo(f.photo) : []), ...lines(f.body)); body.scrollTop = 0; show("doc"); if (f.grants) addInsights([f.grants]);
+  body.replaceChildren(...(f.photo ? photo(f.photo) : []), ...lines(f.body)); body.scrollTop = 0; show("doc");
 }
 function makeDoc() { const w = makeWin("doc", "書類", el("div", { class: "docbar" }, el("button", { type: "button", onclick: () => { w.hidden = true; show("finder"); } }, "‹ ファインダー")), el("div", { class: "paper", tabIndex: 0 })); w.hidden = true; return w; }
 
@@ -327,9 +325,9 @@ function rows(list, box, none) {
     el("button", { type: "button", class: "open", "data-mail": x.id, onclick: () => goTo({ kind: "mail", id: x.id, box, toEnd: x.old && threadOf(story.mails.find(m => m.id === x.id).talk, x.id).length > 0 }) }, el("span", { class: "from" }, x.who), el("span", { class: "sub" }, el("b", {}, x.subject), el("span", {}, " - " + x.text)), el("span", { class: "date" }, x.date)))) : el("p", { class: "none" }, none));
 }
 function letter(m, n) {
-  const p = m.talk && story.people.find(x => x.id === m.talk);
+  const p = !S.end && m.talk && story.people.find(x => x.id === m.talk);
   return el("article", { class: "letter" }, el("h3", {}, m.subject, el("span", { class: "tag" }, "受信トレイ")),
-    el("div", { class: "head" }, face(m.from), el("p", {}, el("b", {}, m.from), " ", el("small", {}, "<", m.addrClue ? clueButton(m.addrClue, m.addr) : m.addr, ">"), el("br"), el("small", {}, m.to ? `To: ${m.to}` : "To: 自分")), el("small", { class: "date" }, S.arrived[m.id] != null ? Object.values(stamp(S.arrived[m.id])).join(" ") : m.date), star(m.id)),
+    el("div", { class: "head" }, face(m.from), el("p", {}, el("b", {}, m.from), " ", el("small", {}, "<", (m.addrClue && see(m.addrClue), m.addr), ">"), el("br"), el("small", {}, m.to ? `To: ${m.to}` : "To: 自分")), el("small", { class: "date" }, S.arrived[m.id] != null ? Object.values(stamp(S.arrived[m.id])).join(" ") : m.date), star(m.id)),
     el("div", { class: "text" }, lines(m.body)),
     p ? el("div", { id: "thread" }, threadNodes(p, m.id)) : null,
     p ? n.reply ? compose(p, m.id, () => { n.reply = false; n.toEnd = true; }) : el("button", { class: "replybtn", type: "button", id: "reply", onclick: () => { n.reply = n.toEnd = true; paintView(true); $("#say")?.focus(); } }, "↩ 返信") : null);
@@ -351,15 +349,13 @@ function paintThread() {
   const box = $("#thread"), n = here(); if (!box) return;
   const p = tab === "talk" ? personOf(person) : personOf(story.mails.find(m => m.id === n.id).talk); box.replaceChildren(...threadNodes(p, tab === "talk" ? null : n.id)); if (tab === "talk") toEnd();
 }
-const tellText = i => `「${i.title}」とわかりました。`;
 function compose(p, mail, sent) {
-  const asked = S.used[p.id] ??= [], key = "say:" + (mail ?? p.id);
+  if (S.end) return null;
+  const key = "say:" + (mail ?? p.id);
   if (ai && S.ai === null) return el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", id: "ai-on", onclick: () => setAI(true) }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => setAI(false) }, "用意された返事で遊ぶ")));
   const input = el(mail ? "textarea" : "input", { id: "say", autocomplete: "off", maxLength: 400, placeholder: mail ? "" : "メッセージを書く", "aria-label": nameOf(p) + "への言葉", value: drafts[key] ?? "", oninput: () => drafts[key] = input.value });
-  const pick = (text, cls) => el("button", { type: "button", class: cls, onclick: () => { input.value = drafts[key] = text; input.focus(); } }, text);
-  const words = [...story.insights.filter(i => S.insights.includes(i.id) && p.reactions[i.id] && !asked.includes(i.id)).map(i => pick(tellText(i), "show")), ...p.asks.filter(a => L.openTo(S, a) && !asked.includes(a.q)).map(a => pick(a.q, ""))];
   return el("form", { class: mail ? "compose" : "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; delete drafts[key]; sent?.(); send(p, t, mail); } },
-    mail ? el("p", { class: "cap" }, "To: " + nameOf(p)) : null, words.length ? el("details", { class: "ideas" }, el("summary", {}, "書くことに迷ったら"), el("div", { class: "qs" }, words)) : null, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit" }, "送信")));
+    mail ? el("p", { class: "cap" }, "To: " + nameOf(p)) : null, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit" }, "送信")));
 }
 function talk() {
   const list = story.people.filter(p => p.chat); person ??= list[0].id; const p = personOf(person);
@@ -370,98 +366,107 @@ function talk() {
 }
 function setAI(on) { S.ai = on; save(); if (tab === "talk" || here()?.reply) paintView(true); }
 function send(p, text, mail = null) {
-  const log = S.chats[p.id] ??= [], asked = S.used[p.id] ??= [], req = ai && S.ai === true ? L.prompt(story, S, p, text, { mail: !!mail, clock: clock() }) : null;
-  const a = p.asks.find(a => a.q === text && L.openTo(S, a)), i = story.insights.find(i => S.insights.includes(i.id) && tellText(i) === text);
+  const log = S.chats[p.id] ??= [], used = S.used[p.id] ??= [], job = { who: p.id, mail, text, answer: null, learn: [] };
+  const sure = S.decide?.who === p.id ? L.answerTo(text) : null, end = S.decide?.id; if (S.decide?.who === p.id) S.decide = null;
   log.push({ role: "me", text, mail, at: S.ms }); tick();
+  if (sure === "yes") { save(); paintView(true); toEnd(); const st = S; setTimeout(() => { if (st === S && playing) finish(end); }, 1500); return; }
   const queue = S.pending.filter(j => j.who === p.id).map(j => j.due), wait = later(p.delay[mail ? "mail" : "chat"]);
-  const job = { who: p.id, mail, text, answer: null, due: queue.length ? Math.max(...queue) + wait / 2 : S.ms + wait }; S.pending.push(job);
-  if (a) { asked.push(a.q); job.answer = a.a; } else if (i) { asked.push(i.id); job.answer = p.reactions[i.id]; } else if (req) think(p, job, req); else job.answer = L.canned(story, S, p, text);
+  job.due = queue.length ? Math.max(...queue) + wait / 2 : S.ms + wait; S.pending.push(job);
+  const { found, weak } = L.heard(story, S, p, text), plan = L.decision(story, p, text); job.learn = found; used.push(...found);
+  if (sure === "no") job.answer = p.stay;
+  else if (plan) { job.answer = plan.check[p.id]; job.decide = plan.id; }
+  else if (weak.length && !found.length) job.answer = p.why;
+  else if (ai && S.ai === true) think(p, job);
+  else job.answer = found.length ? p.reactions[found.at(-1)] : L.canned(story, S, p, text);
   save(); paintView(true); toEnd(); if (mail) toast("メールを送信しました。");
 }
-async function think(p, job, req) {
-  const st = S, n = p.id + ":n", used = st.used[n] ?? 0;
-  if (used >= story.chatLimit) { job.answer = used === story.chatLimit ? story.chatLimitLine : L.canned(story, st, p, job.text); st.used[n] = used + 1; return; }
-  st.used[n] = used + 1; asking.add(job);
+async function think(p, job) {
+  const st = S, n = p.id + ":n", count = st.used[n] ?? 0, plain = () => job.learn.length ? p.reactions[job.learn.at(-1)] : L.canned(story, st, p, job.text);
+  if (count >= story.chatLimit) { job.answer = count === story.chatLimit && !job.learn.length ? story.chatLimitLine : plain(); st.used[n] = count + 1; return; }
+  st.used[n] = count + 1; asking.add(job);
   try {
-    const text = (await ai.reply(req, () => {})).trim().replace(/^「([^「」]*)」$/, "$1");
-    job.answer = !text || L.leaks(st, p, text) ? p.deflect[used % p.deflect.length] : text;
+    if (!job.learn.length) {
+      const q = L.judge(story, st, p, job.text);
+      if (q) { const ids = ((await ai.reply(q.prompt, () => {})).match(/\d+/g) ?? []).map(x => q.list[x - 1]?.id).filter(Boolean); job.learn = L.heard(story, st, p, job.text, ids).found; st.used[p.id].push(...job.learn); }
+    }
+    const after = { ...st, insights: [...st.insights, ...job.learn], chats: { ...st.chats, [p.id]: st.chats[p.id].slice(0, -1) } };
+    const text = (await ai.reply(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), must: job.learn.length ? p.reactions[job.learn.at(-1)] : "" }), () => {})).trim().replace(/^「([^「」]*)」$/, "$1");
+    job.answer = !text || L.leaks(after, p, text) ? (job.learn.length ? plain() : p.deflect[count % p.deflect.length]) : text;
   } catch (e) {
-    const why = failure(e); job.answer = L.canned(story, st, p, job.text); if (why === "denied") st.ai = false;
+    const why = failure(e); job.answer = plain(); if (why === "denied") st.ai = false;
     if (st === S) toast(why === "denied" ? "Claudeを使わない設定になったので、用意された返事で続けます。" : why === "busy" ? "Claudeが混み合っているか、利用枠の上限に達しています。今回は用意された返事になります。" : "Claudeにつながらなかったので、今回は用意された返事になります。");
   }
   asking.delete(job); if (st === S) save();
 }
 function deliver(job) {
   const p = personOf(job.who); S.pending = S.pending.filter(j => j !== job); (S.chats[p.id] ??= []).push({ role: "them", text: job.answer, mail: job.mail, at: S.ms });
+  learn(job.learn ?? []); if (job.decide) S.decide = { id: job.decide, who: p.id };
   const looking = !wins.web.hidden && (wide() || front === "web") && (job.mail ? tab === "mail" && here().id === job.mail : tab === "talk" && person === p.id), key = job.mail ?? "chat:" + p.id;
   if (looking) paintThread(); else S.fresh[key] = (S.fresh[key] ?? 0) + 1;
   repaintMail(); notify(job.mail ? story.mailName : story.chatName, nameOf(p), job.answer);
 }
 
 // ---- 手帳 ----
-function makeBook() { return makeWin("book", "手帳", el("div", { class: "notes" }), el("div", { class: "join" })); }
-function toggle(id) { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id].slice(-3); paintBook(); }
-function join() {
-  const r = L.connect(story, S, picked); tick();
-  if (r.made.length) return addInsights(r.made);
-  toast(r.old ? "それは、もう気づいていることです。" : r.near ? "まだつながりません。どちらかは、別の手がかりとつながりそうです。" : "この組み合わせからは、何も見えてきません。");
-}
-function paintBook() {
-  const b = wins.book?.querySelector(".notes"); if (!b) return; const y = b.scrollTop;
-  const card = (id, text, from, cls = "") => el("button", { type: "button", class: "card " + cls, "aria-pressed": String(picked.includes(id)), "data-pick": id, onclick: () => toggle(id) }, text, el("small", {}, from));
-  const got = S.insights.map(i => story.insights.find(x => x.id === i)), next = story.insights.find(i => !S.insights.includes(i.id)), lv = next ? S.hints[next.id] ?? 0 : 0;
-  b.replaceChildren(
-    el("h3", {}, `気づき　${got.length}／${story.insights.length}`),
-    ...(got.length ? got.map(i => card(i.id, i.title, i.text, "ins")) : [el("p", {}, "手がかりを2つ選んでつなぐと、気づきが生まれます。")]),
-    el("h3", {}, `手がかり　${S.clues.length}`),
-    ...(S.clues.length ? [...S.clues].reverse().map(c => card(c, story.clues[c].text, story.clues[c].from)) : [el("p", {}, "点線の付いた言葉や、写真の気になるところを押すと、ここに書きとめます。")]),
-    el("h3", {}, "行きづまったら"),
-    ...(next ? [...next.hints.slice(0, lv).map(h => el("p", { class: "hint" }, h)), lv < next.hints.length ? el("button", { class: "btn sub", type: "button", id: "hint", onclick: () => { S.hints[next.id] = lv + 1; save(); paintBook(); } }, lv ? "もう少し詳しく" : "ヒントを見る") : null].filter(Boolean) : [el("p", {}, "手がかりは、すべてつながりました。あとは、あなたが決めるだけです。")]),
-    el("h3", {}, "どうするか決める"), el("p", {}, "いつ決めてもかまいません。気づいたことによって、その後が変わります。"),
-    ...story.endings.map(e => el("button", { type: "button", class: "card", "data-end": e.id, onclick: () => decide(e) }, e.label, el("small", {}, e.note))));
-  b.scrollTop = y;
-  wins.book.querySelector(".join").replaceChildren(el("span", { "aria-live": "polite" }, picked.length < 2 ? "手がかりを2つか3つ選んでください" : `${picked.length}つ選んでいます`), el("button", { class: "btn", type: "button", id: "join", disabled: picked.length < 2, onclick: join }, "つなぐ"));
-}
+// 自由に書けるメモ。物語の進み方には関わらない
+function makeBook() { const t = el("textarea", { id: "memo", "aria-label": "手帳", placeholder: "覚えておきたいことを、自由に書けます。", value: S.memo ?? "", oninput: () => { S.memo = t.value; } }); t.addEventListener("change", save); return makeWin("book", "手帳", t); }
 
 // ---- 決断と結末 ----
 function veil(...kids) {
   const back = document.activeElement, v = el("div", { class: "veil", role: "dialog", "aria-modal": "true" }, ...kids); app.inert = true; document.body.append(v); v.querySelector("button")?.focus({ preventScroll: true }); v.scrollTop = 0;
   const close = () => { v.remove(); app.inert = false; back?.focus?.({ preventScroll: true }); }; v.addEventListener("keydown", e => e.key === "Escape" && close()); return close;
 }
-function decide(e) {
-  const close = veil(el("div", { class: "box" }, el("h2", {}, e.label), el("p", {}, "今夜はこれで終わりにしますか。結末を見たあとで、ここに戻ることもできます。"),
-    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "yes", onclick: () => { close(); finish(e.id); } }, "決める"), el("button", { class: "btn sub", type: "button", onclick: () => close() }, "もう少し調べる"))));
+// Macの確認画面。buttons は [文, 動作, id]
+function dialog(title, text, buttons) {
+  const close = veil(el("div", { class: "box" }, el("h2", {}, title), [].concat(text).map(t => el("p", {}, t)), el("div", { class: "row" }, buttons.map(([t, run, id], i) => el("button", { class: i ? "btn sub" : "btn", type: "button", id, onclick: () => { close(); run?.(); } }, t)))));
 }
+// 結末は語らず、後日のMacに届いたメールで見せる
 function finish(id) {
-  const r = L.ending(story, S, id); if (!S.endings.includes(r.key)) S.endings.push(r.key); save();
-  const close = veil(el("div", { class: "end" }, el("h2", {}, r.title), r.body.map(t => el("p", {}, t)),
-    el("div", { class: "sum" }, `気づき ${S.insights.length}／${story.insights.length}　見た結末 ${S.endings.length}／${story.endings.length * 2}`, r.kind === "part" ? el("p", {}, "もう少し調べてから同じことを選ぶと、別の結末になります。") : null,
-      el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "resume", onclick: () => close() }, "決める前に戻る"), el("button", { class: "btn sub", type: "button", onclick: () => { close(); titleScreen(); } }, "タイトルへ")))));
+  const { before, ...now } = S, r = L.ending(story, S, id), [h, m] = r.at[1].split(":").map(Number); save(); playing = false;
+  const day = Math.floor((story.startMinutes + now.ms / 60000 - 300) / 1440); // 朝5時までは、前の日の夜とみなす
+  const next = { ...structuredClone(now), before: structuredClone(now), end: r.key, pending: [], fresh: {}, decide: null, wall: Date.now(), ms: Math.max(((day + r.at[0]) * 1440 + h * 60 + m - story.startMinutes) * 60000, now.ms) };
+  if (!next.endings.includes(r.key)) next.endings.push(r.key); next.before.endings = next.endings;
+  const mails = story.mails.filter(x => x.ending === r.key); mails.forEach((x, i) => next.arrived[x.id] = next.ms - (mails.length - i) * 17 * 60000);
+  S = next; store.set(S); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off");
+  setTimeout(() => { off(); lock(); }, 2600);
 }
+const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
+function restore() {
+  const seen = story.endings.flatMap(e => ["part", "full"].filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
+  dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、手帳は消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.length * 2}：${seen.join("")}` : ""].filter(Boolean),
+    [S.end && S.before ? [`${Object.values(stampOf(S.before.ms)).join(" ")}の状態`, () => goBack(S.before), "resume"] : null, [`最初の状態（${Object.values(stampOf(0)).join(" ")}）`, () => goBack(L.newState(story)), "reset"], ["やめる", null, "stop"]].filter(Boolean).sort((a, b) => S.end ? 0 : (a[2] === "reset") - (b[2] === "reset")));
+}
+const stampOf = ms => stamp(ms);
+function shutDown() { S.end ? lock() : dialog(story.leave.title, story.leave.text, [["システム終了", () => finish(story.leave.ending), "yes"], ["キャンセル"]]); }
+function askAI() { dialog("返信の作り方を選んでください", ai.notice, [["Claudeを使う", () => setAI(true), "ai-on"], ["使わない（用意された返事で進む）", () => setAI(false), "ai-off"]]); }
 
 // ---- 起動 ----
-const aiButton = () => el("button", { type: "button", id: "ai", onclick: () => { setAI(S.ai !== true); toast(S.ai ? "会話にClaudeを使います。" : "会話は用意された返事になります。"); } }, "会話の設定");
-function desktop() {
-  playing = true; tabs = {}; tab = "start"; picked = []; person = null; wins = {}; last = Date.now(); S = L.upgrade(story, S);
-  app.replaceChildren(el("div", { class: "bar" }, el("b", {}, story.machine), el("button", { type: "button", onclick: () => titleScreen() }, "タイトルへ"), ai ? aiButton() : null, el("span", { class: "sp" }), el("span", { id: "clock" }, clock())), el("div", { class: "desk" }), el("nav", { class: "dock", "aria-label": "アプリ" }));
-  const make = { web: makeWeb, finder: makeFinder, book: makeBook, term: makeTerm }; $(".desk").append(...apps().map(k => make[k]()), makeDoc()); front = "web"; paintDock(); layout(); paintBook(); paintFinder();
-  if (S.read.length) tabs.start = [{ kind: "start" }]; else { tab = "mail"; tabs.mail = [{ kind: "mail" }, { kind: "mail", id: story.firstMail }]; }
-  paintView(); show("web");
+function sysMenu(open) { const b = $("#sys"); if (!b) return; b.setAttribute("aria-expanded", String(open)); b.nextSibling.hidden = !open; }
+function bar() {
+  const item = (t, id, run) => el("button", { type: "button", id, onclick: () => { sysMenu(false); run(); } }, t);
+  return el("div", { class: "bar" }, el("div", { class: "sys" }, el("button", { type: "button", id: "sys", "aria-expanded": "false", onclick: e => sysMenu(e.currentTarget.getAttribute("aria-expanded") !== "true") }, story.machine),
+    el("div", { hidden: true }, item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
 }
-function begin(fresh) { if (fresh) F = { at: "home", sel: null, q: "", past: [] };
-  S = fresh ? { ...L.newState(story), endings: S?.endings ?? [], ai: S?.ai ?? null } : S; playing = true; save(); desktop(); }
-function titleScreen(sure) {
-  save(); playing = false; const old = store.get(story.id) ?? (S?.turns || S?.ms ? S : null); if (old) S = old;
-  app.replaceChildren(el("div", { class: "title" }, el("h1", {}, story.title), story.lead.map(t => el("p", {}, t)), el("p", { class: "about" }, sure ? "いまの手帳は消えます。はじめから遊びますか。" : story.about),
-    el("div", { class: "row" }, sure ? [el("button", { class: "btn", type: "button", onclick: () => begin(true) }, "はじめから遊ぶ"), el("button", { class: "btn sub", type: "button", onclick: () => titleScreen() }, "やめる")]
-      : [old ? el("button", { class: "btn", type: "button", id: "cont", onclick: () => begin(false) }, "つづきから") : null, el("button", { class: old ? "btn sub" : "btn", type: "button", id: "new", onclick: () => old ? titleScreen(true) : begin(true) }, "はじめから"), many ? el("button", { class: "btn sub", type: "button", onclick: shelf }, "ほかの物語") : null])));
+function desktop() {
+  playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now();
+  app.replaceChildren(bar(), el("div", { class: "desk" }, story.sticky ? el("div", { class: "sticky" }, story.sticky.map(t => el("p", {}, t))) : null), el("nav", { class: "dock", "aria-label": "アプリ" }));
+  const make = { web: makeWeb, finder: makeFinder, book: makeBook, term: makeTerm }; $(".desk").append(...apps().map(k => make[k]()), makeDoc()); front = "web"; layout(); paintFinder(); paintView(); show("web");
+  if (!S.read.length || S.end && !S.read.some(id => story.mails.find(m => m.id === id)?.ending)) { for (const k in wins) wins[k].hidden = true; front = null; } // 起動した直後は、何も開いていない
+  paintDock(); pump();
+}
+document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
+// ログイン画面。物語の題名や説明は出さず、机の上の付せんだけを見せる
+function lock() {
+  if (playing) save(); playing = false; S ??= store.get(story.id) ?? L.newState(story); const t = stamp((S.ms ?? 0) + away());
+  app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
+    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai === null && !S.end) askAI(); } }, "ログイン"))));
 }
 let list = [], many = false;
 function shelf() {
   playing = false;
-  app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); titleScreen(); } }, x.title), "　" + x.blurb))));
+  app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); lock(); } }, x.title), "　" + x.blurb))));
 }
-async function load(id) { base = `stories/${id}/`; story = await json(base + "story.json"); S = null; }
+async function load(id) { base = `stories/${id}/`; story = await json(base + "story.json"); S = null;
+  for (const e of story.endings) for (const k of ["part", "full"]) e[k].mails.forEach((m, i) => story.mails.push({ ...m, id: `${e.id}:${k}:${i}`, ending: `${e.id}:${k}` })); }
 
 async function start(hot) {
   try {
@@ -469,10 +474,10 @@ async function start(hot) {
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
   Object.assign(drafts, hot?.drafts);
-  if (hot?.S && hot.playing) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else titleScreen();
+  if (hot?.S && hot.playing) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();
   // 接続は遅れて届くことがある。遊んでいる途中の表示は残し、設定のボタンと会話の画面だけ更新する
-  if (ai && playing) { $(".bar .sp").before(aiButton()); if (tab === "talk" || here()?.reply) paintView(true); }
+  if (ai && playing) { $(".bar").replaceWith(bar()); paintDock(); if (tab === "talk" || here()?.reply) paintView(true); }
 }
 addEventListener("resize", () => { if (playing && wide() && !Object.values(wins).some(w => w.dataset.big)) layout(); });
 setInterval(pump, 1000); addEventListener("pagehide", save);

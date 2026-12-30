@@ -14,15 +14,20 @@ for (const p of s.pages) {
   p.cards?.forEach(c => { img(c.src, p.id); if (c.to) page(c.to, p.id); }); p.news?.forEach(n => n[2] && page(n[2], p.id));
   if (p.hero) img(p.hero.src, p.id); if (p.cover) img(p.cover.src, p.id); if (p.posts && p.posts.length !== p.body.length - 1) bad.push(`書き込みの数が合わない (${p.id})`);
 }
+for (const e of s.endings) for (const k of ["full", "part"]) if (!e[k]?.mails?.length || !e[k].at) bad.push(`${e.id} の ${k} に、届くメールか日時がない`);
 for (const x of [...s.files, ...s.pages, ...s.mails]) { const w = x.path ?? x.id; x.body.forEach(t => text(t, w, x.needs)); for (const k of ["dateClue", "byClue", "addrClue"]) if (x[k]) put(x[k], w, x.needs); if (x.photo) { if (!existsSync(new URL(x.photo.src, dir))) bad.push(`画像 ${x.photo.src} がない`); (x.photo.spots ?? []).forEach(p => put(p.clue, w)); } }
 s.history.forEach(t => text(t, "履歴"));
 for (const c in s.clues) if (!places[c]) bad.push(`手がかり ${c} の置き場所がない`);
 for (const i of s.insights) i.any.flat(2).forEach(c => known(c) || bad.push(`${i.id} の材料 ${c} がない`));
 for (const p of s.people) { [...p.asks, ...p.knows].flatMap(a => [a.needs, a.until]).flat().filter(Boolean).concat(Object.keys(p.reactions), p.hideUntil ?? []).forEach(n => known(n) || bad.push(`${p.id} の条件 ${n} がない`)); for (const i of ins) if (!p.reactions[i]) bad.push(`${p.id} に ${i} への反応がない`); }
+for (const e of s.endings) for (const p in e.check ?? {}) if (!s.people.some(x => x.id === p)) bad.push(`${e.id} の相手 ${p} がいない`);
+for (const e of s.endings) if (!e.say && s.leave.ending !== e.id) bad.push(`${e.id} を選ぶ言葉がない`);
+for (const i of s.insights) if (!i.say?.length) bad.push(`${i.id} を伝える言葉がない`);
+for (const p of s.people) for (const k of ["why", "stay"]) if (!p[k]) bad.push(`${p.id} に ${k} がない`);
 for (const e of s.endings) e.needs.forEach(n => ins.has(n) || bad.push(`${e.id} の条件 ${n} がない`));
 for (const p of s.people) if (!p.delay) bad.push(`${p.id} に返事までの時間がない`);
 for (const b of s.mails) if (b.told && !s.people.some(p => p.id === b.told[0] && p.reactions[b.told[1]])) bad.push(`${b.id} の told が正しくない`);
-const S = L.newState(s); for (let go = true; go;) { go = false; for (const c in places) if (!S.clues.includes(c) && places[c].some(p => p.needs.every(n => L.has(S, n)))) { S.clues.push(c); go = true; } const r = L.connect(s, S, [...S.clues, ...S.insights]); if (r.made.length) { S.insights.push(...r.made); go = true; } }
+const S = L.newState(s); for (let go = true; go;) { go = false; for (const c in places) if (!S.clues.includes(c) && places[c].some(p => p.needs.every(n => L.has(S, n)))) { S.clues.push(c); go = true; } for (const i of s.insights) if (!S.insights.includes(i.id) && L.grounded(i, S)) { S.insights.push(i.id); go = true; } }
 for (const i of ins) if (!S.insights.includes(i)) bad.push(`気づき ${i} にたどり着けない`);
 for (const c in s.clues) if ((places[c]?.length ?? 0) && !s.insights.some(i => i.any.flat(2).includes(c))) console.log("補足: どの気づきにも使わない手がかり", c);
 console.log(bad.length ? bad.join("\n") : `問題なし（手がかり${Object.keys(s.clues).length}、気づき${ins.size}、結末${s.endings.length * 2}）`); process.exit(bad.length ? 1 : 0);
