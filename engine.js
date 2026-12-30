@@ -2,7 +2,7 @@ import * as L from "./logic.js";
 import { connectAI, failure, onClaude } from "./ai.js";
 
 // claude.ai の外では、ページから送れる先をここに書いた所だけに絞る。キーがほかへ送られないようにするため
-if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
+if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
 const $ = s => document.querySelector(s), app = $("#app");
 const el = (tag, props = {}, ...kids) => {
@@ -483,9 +483,9 @@ function shutDown() { S.end ? lock() : dialog(story.leave.title, story.leave.tex
 // 自分のAPIキーを入れる画面。キーは表示せず、物語の記録にも入れない
 function askKey(chosen = null) {
   const u = ai.setup, had = u.current; let on = had?.service ?? "claude", busyNow = false;
-  const key = el("input", { id: "key", type: "password", autocomplete: "off", spellcheck: false }), model = el("select", { id: "model" }), keep = el("input", { id: "keep", type: "checkbox", checked: !!had?.keep }), msg = el("p", { class: "warn", role: "alert" }), get = el("a", { target: "_blank", rel: "noopener noreferrer" }), kn = el("span");
+  const key = el("input", { id: "key", type: "password", autocomplete: "off", spellcheck: false }), model = el("select", { id: "model" }), keep = el("input", { id: "keep", type: "checkbox", checked: !!had?.keep }), msg = el("p", { class: "warn", role: "alert" }), get = el("a", { target: "_blank", rel: "noopener noreferrer" }), kn = el("span"), advice = el("p", { class: "cap", id: "advice" });
   const own = id => had?.service === id && had.hasKey, options = (list, now) => model.replaceChildren(...list.map(([v, t]) => el("option", { value: v, selected: v === now }, t)));
-  const paint = () => { const s = u.services[on]; kn.textContent = s.keyName; key.value = ""; key.placeholder = own(on) ? "設定済み（変えるときだけ入れる）" : s.hint; get.href = s.get; get.textContent = `${s.name}の${s.keyName}を作る`; msg.textContent = "";
+  const paint = () => { const s = u.services[on]; kn.textContent = s.keyName; advice.textContent = s.advice; key.value = ""; key.placeholder = own(on) ? "設定済み（変えるときだけ入れる）" : s.hint; get.href = s.get; get.textContent = `${s.name}の${s.keyName}を作る`; msg.textContent = "";
     const list = own(on) && !s.models.some(m => m[0] === had.model) ? [...s.models, [had.model, had.model]] : s.models; options(list, own(on) ? had.model : list[0][0]); };
   const pick = el("div", { class: "pick", role: "radiogroup", "aria-label": "使うAI" }, Object.entries(u.services).map(([id, s]) => el("label", {}, el("input", { type: "radio", name: "service", value: id, checked: id === on, onchange: () => { on = id; paint(); } }), s.name)));
   const go = el("button", { class: "btn", type: "submit", id: "ai-on" }, "このキーを使う");
@@ -495,7 +495,7 @@ function askKey(chosen = null) {
     catch (x) { const s = u.services[at]; if (x.ids?.length && at === on) options(x.ids.map(i => [i, i]), x.ids[0]);
       msg.textContent = { key: `${s.keyName}が正しくないか、使えない状態です。`, busy: "混み合っています。少し待ってから、もう一度お試しください。", credit: "残高が足りないようです。", model: x.ids?.length ? "選んだモデルは、いま提供されていません。使えるモデルを並べたので、選び直してください。" : "選んだモデルを使えませんでした。" }[x.kind] ?? `${s.name}につながりませんでした。通信の状態を確かめてください。`; }
     busyNow = go.disabled = false;
-  } }, el("h2", {}, chosen ? "自分のAPIキーで遊ぶ" : "返信の作り方を選んでください"), chosen ? null : el("p", {}, ai.notice), pick, el("label", { class: "field" }, kn, key), el("p", { class: "cap" }, get), el("label", { class: "field" }, el("span", {}, "モデル"), model),
+  } }, el("h2", {}, chosen ? "自分のAPIキーで遊ぶ" : "返信の作り方を選んでください"), chosen ? null : el("p", {}, ai.notice), pick, el("label", { class: "field" }, kn, key), el("p", { class: "cap" }, get), el("label", { class: "field" }, el("span", {}, "モデル"), model), advice,
     el("label", { class: "check" }, keep, "このブラウザにキーを覚えておく"), el("p", { class: "cap" }, "覚えない場合は、タブを閉じると消えます。共用のパソコンでは覚えさせないでください。"),
     el("p", { class: "cap" }, "書いたメール、チャット、AIへの質問が、選んだサービスへ直接送られます。料金はキーの持ち主にかかります。名前や連絡先は書かないでください。"), msg,
     el("div", { class: "row" }, go, el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => { close(); if (!chosen) setAI(false); } }, chosen ? "やめる" : "使わない（用意された返事で進む）"), had ? el("button", { class: "btn sub", type: "button", id: "forget", onclick: () => { u.forget(); close(); chosen ? gate() : setAI(false); toast("キーを消しました。"); } }, "キーを消す") : null)));
@@ -538,7 +538,7 @@ function gate() {
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
   app.replaceChildren(el("div", { class: "gate" }, el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
     card("claude.ai版", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiで遊ぶ")),
-    card("自分のAPIキー", "登場人物と、自由な言葉で話せます。ClaudeかさくらのAI Engineのキーを使います。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "キーを変える" : "キーを入れて遊ぶ")),
+    card("自分のAPIキー", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineのキーが使えます。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "キーを変える" : "キーを入れて遊ぶ")),
     card("AIなし", "登場人物は、用意された返事をします。アカウントもキーもいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
     el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。")));
 }
