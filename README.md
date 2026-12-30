@@ -56,3 +56,13 @@ python3 -m http.server 8000
 - 各社のモデルは `api.js` の `models`。先頭がおすすめで、理由は `advice` に書く。モデルと料金は変わるので、ときどき見直す（最後の確認は2026年12月）。
 - `localStorage` は同じドメインのページどうしで共有される。`github.io` で公開するなら、同じアカウントのほかのページに、信頼できないスクリプトを置かない。
 - つながらないとき、残高がないとき、混み合っているときは、用意された返事に切り替わる。
+
+## スマートフォンの画面で遊ぶ作品（試作中）
+
+- `phone/` が電話の画面。`phone.js` が画面、`rules.js` が規則、`phone.css` が見た目。物語の中身は持たない。会話のAIは、1作目の `ai.js` と `api.js` を使う。
+- `daitaiki/index.html` が入口で、`stories/daitaiki/` の物語を読み込む。**試作のあいだは、トップページにも `stories/index.json` にも載せない。** 検索にも出さない（`noindex`）。
+- 物語の全体は `stories/daitaiki/STORY.md`（真相と結末を含む）。筋を変えるときは、先にここを直す。
+- `story.json` の `rules` は、相手ごとに上から順に見て、最初に当てはまる返事を使う。`if` は「AかB」の組で、全部に当たると成立。`facts` は、送られた画面に写っていた事実（`data-fact`）か、連絡先（`card`）。`when` と `unless` は、`set` で付く印と、`open:相手`（読んだ）、`to:相手`（書いた）。
+- `events` は、決まった時刻（`at`）か、条件がそろってからの秒数（`after`）で起きること。
+- 過去のやり取りは `talk/*.txt`。`@日時` のあとに、`<` が相手、`>` が電話の持ち主の言葉。`fumi-2.txt` は `python3 tools/make-daitaiki-talk.py` で書き出すので、直接は直さない。
+- 直したら `node tools/check-daitaiki.mjs` で、日付や件数の食い違いを確かめる。
