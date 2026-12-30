@@ -16,7 +16,7 @@ for (const v of story.visits) { const [m, d] = v.date.match(/\d+/g).map(Number);
 const ids = story.pages.map(p => p.id); for (const id of [...story.history.map(h => h[2]), ...story.pages.flatMap(p => p.body.flatMap(b => [...b.matchAll(/<<([\w-]+)\|/g)].map(m => m[1])))]) ok(ids.includes(id), "ページがない " + id);
 for (const p of [...story.photos, ...Object.values(story.endings).flatMap(e => [...e.mails, ...(e.alt ?? []), ...(e.more?.mails ?? [])]).filter(m => m.photo).map(m => ({ src: m.photo }))]) ok(existsSync(new URL("photos/" + p.src, dir)), "写真がない " + p.src);
 const sum = story.wallet.rows.filter(r => r[1] === "立花ふみ").length; ok(sum === 9, "送金が9回でない");
-ok(!JSON.parse(read(new URL("../stories/index.json", import.meta.url))).some(s => s.id === story.id), "試作なのに、トップページの一覧に載っている");
+{ const row = JSON.parse(read(new URL("../stories/index.json", import.meta.url))).find(s => s.id === story.id), hidden = read(new URL("../daitaiki/index.html", import.meta.url)).includes("noindex"); ok(!row === hidden && (!row || row.claude && row.claude === story.claude), "トップページへの掲載、noindex、claude.ai版のURLがそろっていない"); }
 // よくありそうな返事に、すれ違わない答えが返るか
 const say = (who, text, flags = [], facts = []) => R.answer(story, { flags, used: [], name: "", fault: "" }, who, text, facts)?.id ?? null;
 for (const [who, text, want, flags, facts] of [

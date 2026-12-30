@@ -57,16 +57,18 @@ python3 -m http.server 8000
 - `localStorage` は同じドメインのページどうしで共有される。`github.io` で公開するなら、同じアカウントのほかのページに、信頼できないスクリプトを置かない。
 - つながらないとき、残高がないとき、混み合っているときは、用意された返事に切り替わる。
 
-## スマートフォンの画面で遊ぶ作品（試作中）
+## スマートフォンの画面で遊ぶ作品「代替機」
 
 - `phone/` が電話の画面。`phone.js` が画面、`rules.js` が規則、`phone.css` が見た目。物語の中身は持たない。会話のAIは、1作目の `ai.js` と `api.js` を使う。
-- `daitaiki/index.html` が入口で、`stories/daitaiki/` の物語を読み込む。**試作のあいだは、トップページにも `stories/index.json` にも載せない。** 検索にも出さない（`noindex`）。
+- `daitaiki/index.html` が入口で、`stories/daitaiki/` の物語を読み込む。トップページに載せるときは、`stories/index.json` に `{ "id", "title", "blurb", "href": "daitaiki/", "claude": claude.ai版のURL }` の行を足し、`index.html` の `noindex` を外し、`story.json` の `claude` にも同じURLを書く。
 - 物語の全体は `stories/daitaiki/STORY.md`（真相と結末を含む）。筋を変えるときは、先にここを直す。
 - `story.json` の `rules` は、相手ごとに上から順に見て、最初に当てはまる返事を使う。`if` は「AかB」の組で、全部に当たると成立。`facts` は、送られた画面に写っていた事実（`data-fact`）か、連絡先（`card`）。`when` と `unless` は、`set` で付く印と、`open:相手`（読んだ）、`to:相手`（書いた）。
 - `events` は、決まった時刻（`at`）か、条件がそろってからの秒数（`after`）で起きること。`morning` は夜なら次の朝まで、`night` は日中なら夜まで待つ。
 - `fallback` は、どの規則にも当たらないときの返事。上から見て、条件の合う最初の段階を順に使う。`pre` は、相手がまだ認めていない段階で言われたことを、印として覚えておくもの。
 - 結末は `endings`。どれになるかは `rules.js` の `endingOf` が、付いた印と、だれに返したかで決める。`mails` は後日の便りで、`who` が `null` の日は何も届かない。`needs` の印（連絡先を渡したか）がなければ `alt` を使う。`deadline` を過ぎると、店に返したことになる。
 - `returning` は電話を返す場面、`truth` は結末のあとに読める「物語の全容」。
-- 画面上端の時計を押すと出る「試作の確認用」で、時間を進められる。公開のときに外す。
+- 最初に遊び方（claude.ai版、自分のAPIキー、AIなし）を選ぶ。途中からは、画面上端の時計を押して「返事の作り方」で変えられる。
+- AIを使うとき、話を進める返事（`set` か `once` のある規則）は用意した文のまま。それ以外の話題は、`ai` に書いた人物の設定と、規則の `say` を中身としてAIが返事を書く。渡すのは、その段階で話してよいことだけ。`stage` は印が付くと足す知識、`after` は印が付いたあとの約束。ナギも、いまの段階のヒントだけを渡して答えさせる。つながらないときは用意した返事に戻る。
+- claude.ai版は `python3 tools/build-claude-daitaiki.py dist/daitaiki` で組み立てる。中身は同じで、入口の場所だけがちがう。場所は https://claude.ai/artifact/7Z8gxCmY7hbVzbMvpfhqur 。
 - 過去のやり取りは `talk/*.txt`。`@日時` のあとに、`<` が相手、`>` が電話の持ち主の言葉。`fumi-2.txt` は `python3 tools/make-daitaiki-talk.py` で書き出すので、直接は直さない。
 - 直したら `node tools/check-daitaiki.mjs` で、日付や件数の食い違いを確かめる。

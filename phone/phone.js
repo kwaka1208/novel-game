@@ -1,5 +1,5 @@
 import * as R from "./rules.js";
-import { connectAI, onClaude } from "../ai.js";
+import { connectAI, failure, onClaude } from "../ai.js";
 
 // ページから送れる先を絞る。APIキーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
@@ -34,7 +34,7 @@ const APPS = {
 const DOCK = ["tel", "talk", "web", "photo"], GRID = ["map", "wallet", "shop", "health", "memo", "nagi", "set"];
 const appIcon = k => { const s = el("span", { class: "app-ic", style: `background:${APPS[k][1]}`, "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 40 40">${APPS[k][2]}</svg>`; return s; };
 
-let story, S, H = {}, ai = null, drafts = {}, now0 = 0, scr = null, phone = null, wantAI = false, saveOff = false;
+let story, S, H = {}, ai = null, drafts = {}, now0 = 0, scr = null, phone = null, link = null, told = false, saveOff = false;
 const KEY = () => `novel:${story.id}:v1`;
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY())); } catch { return null; } };
 const save = () => { if (S && !saveOff) try { localStorage.setItem(KEY(), JSON.stringify(S)); } catch { /* 保存できなくても遊べる */ } };
@@ -88,15 +88,25 @@ function send(who, m) {
   const r = R.awake(p, at + rand(p.read)); put({ at: r, do: "read", who }); put({ at: r + rand(p.delay), do: "think", who });
   save(); if (viewing(who)) { paintThread(); toEnd(); }
 }
+// AIに返事を頼む。つながらないときは null を返し、用意された返事に任せる
+async function askAI(prompt) {
+  const a = await link; if (!a || a.setup && !a.setup.ready()) { trouble("denied"); return null; }
+  try { return await a.reply(prompt); } catch (e) { trouble(failure(e)); return null; }
+}
+function trouble(k) {
+  if (told || !phone || S.over) return; told = true;
+  toast(({ key: "APIキーを使えませんでした。", credit: "AIの利用料金の残高が足りないようです。", busy: "AIが混み合っています。", model: "選んだモデルを使えませんでした。", denied: "AIにつながっていません。" }[k] ?? "AIにつながりませんでした。") + "用意された返事で続けます。");
+}
 async function think(who) {
   const mine = S.msgs[who], from = S.done[who] ?? 0, fresh = mine.slice(from).filter(m => m.me); S.done[who] = mine.length; if (!fresh.length) return;
   const text = fresh.map(m => m.text ?? "").join("\n"), facts = fresh.flatMap(m => m.card ? ["card"] : m.facts ?? []), rule = R.answer(story, S, who, text, facts);
   for (const x of story.pre) if (x.who === who && R.open(S, x) && R.answer({ rules: { [who]: [{ ...x, id: "" }] } }, S, who, text, facts)) x.set.forEach(flag);
-  let lines = null;
-  if (rule) { S.used.push(who + ":" + rule.id); lines = rule.say; }
+  let lines = null; const chat = S.ai && story.ai[who] && (!rule || rule.if && !rule.set && !rule.once);
+  if (rule && !chat) { S.used.push(who + ":" + rule.id); lines = rule.say; }
   else {
     const words = [text, ...fresh.filter(m => m.see).map(m => `（送られてきた画面の写真。写っている言葉: ${m.see}）`)].filter(Boolean).join("\n");
-    if (S.ai && ai && story.ai[who]) try { lines = (await ai.reply(R.prompt(story, S, person(who), all(who).slice(-16), words))).split("\n").map(x => x.trim().replace(/^(あなた|灯|ふみ)[：:]/, "")).filter(Boolean).slice(0, 4); } catch { /* つながらないときは、用意された返事にする */ }
+    if (chat) lines = (await askAI(R.prompt(story, S, person(who), all(who).filter(m => !fresh.includes(m)).slice(-16), words, rule?.say)))?.split("\n").map(x => x.trim().replace(/^(あなた|相手|灯|ふみ|柏木|野々村)[：:]/, "")).filter(Boolean).slice(0, 4);
+    if (!lines?.length && rule) lines = rule.say;
     if (!lines?.length) { const f = R.fallback(story, S, who), n = S.cycle[who] = (S.cycle[who] ?? -1) + 1; lines = [f[n % f.length]]; }
   }
   if (who === "fumi" && !S.used.includes("quick")) { S.used.push("quick"); if (new Date(now()).getUTCHours() < 22 && !["dead", "other", "card", "writer", "named"].includes(rule?.id)) lines = ["きょうは、ずいぶん早いお返事ね。", ...lines]; }
@@ -274,8 +284,13 @@ VIEWS.nagi = v => {
   const box = scroll("nagi", story.nagiLog.map(([d, q, a]) => [el("p", { class: "day" }, d), el("div", { class: "msg me" }, el("span", { class: "bb" }, q)), el("p", { class: "ans" }, a)]), el("p", { class: "day" }, R.dayName(now0, now0)), el("p", { class: "ans" }, story.nagi.hello), S.nagi.map(m => m.me ? el("div", { class: "msg me" }, el("span", { class: "bb" }, m.text)) : el("p", { class: "ans" }, m.text)));
   const input = el("input", { placeholder: "ナギに聞く", "aria-label": "ナギに聞く" });
   queueMicrotask(() => box.scrollTop = box.scrollHeight);
-  return [bar("ナギ"), box, el("form", { class: "write", onsubmit: e => { e.preventDefault(); const t = input.value.trim().slice(0, 200); if (!t) return; S.nagi.push({ me: true, text: t }, { text: nagi(t) }); render(); $(".write input", scr).focus(); } }, input, el("button", { type: "submit", class: "ib go", "aria-label": "聞く" }, svg(I.send)))];
+  return [bar("ナギ"), box, el("form", { class: "write", onsubmit: e => { e.preventDefault(); const t = input.value.trim().slice(0, 200); if (!t) return; askNagi(t); } }, input, el("button", { type: "submit", class: "ib go", "aria-label": "聞く" }, svg(I.send)))];
 };
+async function askNagi(t) {
+  const log = S.nagi.slice(-8), base = nagi(t), now = S, show = () => { if (S === now && here()?.k === "nagi" && !S.locked) { const d = $(".write input", scr)?.value; render(); const i = $(".write input", scr); i.value = d ?? ""; i.focus(); } };
+  const mine = { me: true, text: t }, a = { text: S.ai ? "…" : base }; S.nagi.push(mine, a); $(".write input", scr).value = ""; show(); if (!S.ai) return;
+  a.text = (await askAI(R.nagiPrompt(log, t, base)))?.trim() || base; save(); show();
+}
 function nagi(t) {
   const n = R.norm(t), h = story.nagi.how.find(x => x.w.some(w => n.includes(w))); if (h) return h.t;
   if (/ヒント|どう|わから|分から|次|なに|何|教え|助け|困/.test(t)) { const i = story.nagi.hints.findIndex(x => R.open(S, x)), x = story.nagi.hints[i], k = "nagi" + i, c = S.cycle[k] = Math.min((S.cycle[k] ?? -1) + 1, x.steps.length - 1); return x.steps[c]; }
@@ -294,11 +309,10 @@ function control() {
   if (S.locked) return; if ($(".sheet.top", phone)) return closeAll();
   const n = sheet("操作の一覧", el("div", { class: "quick" }, btn("q", null, shoot, svg(I.cam), "画面を撮る"), btn("q", null, () => { closeAll(); lock(); }, svg("<rect x='6' y='11' width='12' height='9' rx='2'/><path d='M9 11V8a3 3 0 0 1 6 0v3'/>"), "画面を消す")),
     btn("line give", null, askGive, el("b", {}, "この電話を返しに行く"), el("small", {}, "30日の17時まで")),
-    el("section", { class: "proto" }, el("h3", {}, "試作の確認用"), el("p", { class: "note" }, "完成版にはありません。"), el("div", {}, btn("txt", null, skipNext, "次の便りまで進める"), btn("txt", null, () => skip(60), "1時間進める"), btn("txt", null, askAgain, "最初から始める"))));
+    btn("line give", null, () => { closeAll(); keep(); save(); gate(boot); }, el("b", {}, "返事の作り方"), el("small", {}, S.ai ? ai?.label ?? "AI" : "用意された返事")),
+    btn("txt", null, askAgain, "最初から始める"));
   n.classList.add("top");
 }
-function skip(min) { closeAll(); S.wall -= min * 60000; pump(); if (!S.over) toast("時間を進めました"); }
-function skipNext() { const j = S.queue.find(x => x.do !== "read"); skip(j ? Math.max((j.at - now()) / 60000, 0) + .02 : 60); }
 const askAgain = () => sheet("最初から始めますか？", el("p", { class: "note" }, "ここまでの記録は消えます。"), btn("main", null, again, "最初から始める"), btn("txt", null, closeAll, "やめる"));
 function again() { saveOff = true; try { localStorage.removeItem(KEY()); localStorage.removeItem(KEY() + ":back"); } catch { /* 消すものがない */ } location.reload(); }
 
@@ -368,20 +382,54 @@ const rear = () => el("div", { class: "rear" }, el("span", { class: "lens", "ari
 function flip() { const n = btn("flip", "電話を表に戻す", () => n.remove(), rear(), el("em", {}, "押すと表に戻ります")); phone.append(n); n.focus({ preventScroll: true }); }
 
 // ---- 始まり ----
+// ---- 遊び方を選ぶ ----
+// S がまだないあいだは、選んだ遊び方をここに置き、受付票を書いたときに S へ写す
+let way = false;
+function gate(next = null) {
+  const u = ai?.setup, ready = u?.ready(), now = S?.way ? S.ai : null;
+  const go = on => { way = on; told = false; if (S) { S.ai = on; S.way = true; save(); } next ? next() : reception(); };
+  const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), kids);
+  phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "gate" }, el("h1", {}, story.title), el("p", { class: "lead" }, story.lead), el("h2", { class: "pick" }, "遊び方を選んでください"),
+    onClaude ? card("Claudeと話す", "登場人物やナギが、あなたの言葉に合わせて返事をします。書いた文とこれまでのやり取りがClaudeへ送られ、あなたのClaudeの利用枠を使います。本当の名前や連絡先は書かないでください。", btn("ask", null, () => go(true), "Claudeと話す")) : null,
+    !onClaude && story.claude ? card("claude.ai版で遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "ask", href: story.claude, rel: "noopener" }, "claude.aiを開く")) : null,
+    u ? card("自分のAIで遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。各社のサイトで作る「APIキー」が必要です。", ready ? btn("ask", null, () => go(true), `${ai.label}で遊ぶ`) : null, btn(ready ? "ask sub" : "ask", null, () => askKey(() => go(true), () => gate(next)), ready ? "つなぐAIを変える" : "AIをつなぐ")) : null,
+    card("AIなしで遊ぶ", "登場人物は、用意された返事をします。準備はいりません。最後まで遊べます。", btn("ask", null, () => go(false), "このまま遊ぶ")),
+    now != null && next ? btn("txt", null, next, "変えずに戻る") : null,
+    onClaude ? null : el("p", { class: "tiny" }, "1作目は「引き継いだMac」。", el("a", { href: "../" }, "1作目を開く")))));
+  scrollTo(0, 0);
+}
+// 自分のAPIキーを入れる画面。キーは表示せず、物語の記録にも入れない
+function askKey(done, cancel) {
+  const u = ai.setup, had = u.current; let on = had?.service ?? "claude", busy = false;
+  const key = el("input", { id: "key", type: "password", autocomplete: "off", spellcheck: false }), model = el("select", { id: "model" }), keepIt = el("input", { type: "checkbox", id: "keep", checked: !!had?.keep }), msg = el("p", { class: "warn", role: "alert" }), get = el("a", { target: "_blank", rel: "noopener noreferrer" }), kn = el("label", { htmlFor: "key" }), advice = el("p", { class: "tiny" });
+  const own = id => had?.service === id && had.hasKey, options = (list, now) => model.replaceChildren(...list.map(([v, t]) => el("option", { value: v, selected: v === now }, t)));
+  const paint = () => { const s = u.services[on], list = own(on) && !s.models.some(m => m[0] === had.model) ? [...s.models, [had.model, had.model]] : s.models; kn.textContent = s.keyName; advice.textContent = s.advice; key.value = ""; key.placeholder = own(on) ? "設定済み（変えるときだけ入れる）" : s.hint; get.href = s.get; get.textContent = `${s.name}の${s.keyName}を作る`; msg.textContent = ""; options(list, own(on) ? had.model : list[0][0]); };
+  const ok = el("button", { type: "submit", class: "ask" }, "このキーを使う");
+  app.replaceChildren(el("div", { class: "desk dark" }, el("form", { class: "slip setup", onsubmit: async e => {
+    e.preventDefault(); if (busy) return; busy = ok.disabled = true; msg.textContent = "キーを確かめています…"; const at = on, s = u.services[at];
+    try { await u.use({ service: at, key: key.value, model: model.value, keep: keepIt.checked }); return done(); }
+    catch (x) { if (x.ids?.length && at === on) options(x.ids.map(i => [i, i]), x.ids[0]);
+      msg.textContent = { key: `${s.keyName}が正しくないか、使えない状態です。`, busy: "混み合っています。少し待ってから、もう一度お試しください。", credit: "残高が足りないようです。", model: x.ids?.length ? "選んだモデルは、いま提供されていません。使えるモデルを並べたので、選び直してください。" : "選んだモデルを使えませんでした。" }[x.kind] ?? `${s.name}につながりませんでした。通信の状態を確かめてください。`; }
+    busy = ok.disabled = false;
+  } }, el("header", {}, el("h1", {}, "AIをつなぐ")), el("p", {}, "使いたいAIを選び、APIキーを貼りつけてください。APIキーは、このゲームからAIを使うための、あなた専用の鍵になる文字列です。"),
+    el("div", { class: "pickai", role: "radiogroup", "aria-label": "使うAI" }, Object.entries(u.services).map(([id, s]) => el("label", {}, el("input", { type: "radio", name: "service", value: id, checked: id === on, onchange: () => { on = id; paint(); } }), s.name))),
+    kn, key, el("p", { class: "tiny" }, get), el("label", { htmlFor: "model" }, "モデル"), model, advice, el("label", { class: "check" }, keepIt, "このブラウザにキーを覚えておく"), el("p", { class: "tiny" }, "覚えない場合は、タブを閉じると消えます。共用のパソコンでは覚えさせないでください。"),
+    el("p", { class: "tiny" }, "あなたが書いた文と、これまでのやり取りが、選んだサービスへ直接送られます。料金はキーの持ち主にかかります。本当の名前や連絡先は書かないでください。"), msg, ok, btn("txt", null, cancel, "やめる"), had ? btn("txt", null, () => { u.forget(); if (S) { S.ai = false; save(); } cancel(); }, "キーを消す") : null)));
+  paint(); scrollTo(0, 0);
+}
 function reception() {
   const f = story.form; let fault = "";
   const name = el("input", { id: "nm", maxLength: 16, autocomplete: "off", required: true }), why = el("input", { id: "why", maxLength: 40, autocomplete: "off", required: true, placeholder: "選ぶか、書いてください" });
-  const usable = ai && (!ai.setup || ai.setup.ready()), box = usable ? el("input", { type: "checkbox", id: "useai", checked: false }) : null;
-  app.replaceChildren(el("div", { class: "desk" }, el("form", { class: "slip", onsubmit: e => { e.preventDefault(); const n = name.value.trim(), w = why.value.trim(); if (!n || !w) return; start(n, w, !!box?.checked); } },
+  app.replaceChildren(el("div", { class: "desk" }, el("form", { class: "slip", onsubmit: e => { e.preventDefault(); const n = name.value.trim(), w = why.value.trim(); if (!n || !w) return; start(n, w); } },
     el("header", {}, el("h1", {}, "修理受付票"), el("span", {}, f.shop)), el("p", { class: "dt" }, "受付日時", el("b", {}, f.date)),
     el("label", { htmlFor: "nm" }, "お名前"), el("div", { class: "nm" }, name, "様"), el("p", { class: "tiny" }, "物語の中で呼ばれる名前です。本名でなくてもかまいません。"),
     el("label", { htmlFor: "why" }, "故障の状況"), why, el("div", { class: "chips" }, f.faults.map(t => btn("chip", null, () => { why.value = t; }, t))),
     el("p", { class: "dt" }, "お渡し予定", el("b", {}, "12月30日（火）17時まで")),
     el("button", { type: "submit", class: "ask" }, `「${f.ask}」と聞く`)),
-    el("div", { class: "outside" }, usable ? el("label", {}, box, ` 用意した返事がない話題のとき、設定済みの${ai.label}に返事を作ってもらう（あなたの書いた文が${ai.label}に送られ、利用枠や料金がかかります）`) : null, el("p", {}, "「代替機」の試作です。記録は、このブラウザの中にだけ残ります。"))));
+    el("div", { class: "outside" }, el("p", {}, "記録は、このブラウザの中にだけ残ります。"), btn("txt", null, () => gate(), "遊び方を選び直す"))));
 }
-function start(name, fault, useAI) {
-  S = { v: 1, edition: story.edition, name, fault, ai: useAI, ms: 0, wall: Date.now(), on: false, locked: true, flags: [], used: [], fired: [], cycle: {}, msgs: {}, seen: {}, done: {}, queue: [], shots: [], memos: [], nagi: [], app: null, nav: {}, recent: [] };
+function start(name, fault) {
+  S = { v: 1, edition: story.edition, name, fault, ai: way, way: true, ms: 0, wall: Date.now(), on: false, locked: true, flags: [], used: [], fired: [], cycle: {}, msgs: {}, seen: {}, done: {}, queue: [], shots: [], memos: [], nagi: [], app: null, nav: {}, recent: [] };
   scene(story.counter, "受け取る", night, el("div", { class: "hand" }, rear()));
 }
 function night() {
@@ -405,8 +453,9 @@ const get = async (u, k) => { const r = await fetch(BASE + u); if (!r.ok) throw 
 try {
   story = await get("story.json", "json"); now0 = R.parseTime(story.start);
   for (const p of story.people) H[p.id] = (await Promise.all(p.talk.map(t => get(`talk/${t}.txt`, "text")))).flatMap(R.parseTalk);
-  try { ai = await connectAI(); } catch { ai = null; }
+  // claude.ai の中では、つながるまで時間がかかることがある。待たずに始めて、返事を頼むときに待つ
+  link = connectAI().then(a => ai = a, () => null); if (!onClaude) await link;
   history.replaceState(0, ""); history.pushState(1, "");
-  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; if (S.over) epilogue(); else { arm(); boot(); } } else { S = null; reception(); }
+  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; const on = () => { arm(); boot(); }; if (S.over) epilogue(); else if (S.way) on(); else gate(on); } else { S = null; gate(); }
   setInterval(pump, 500);
 } catch (e) { console.error(e); app.replaceChildren(el("p", { class: "fail" }, "読み込めませんでした。ページを開き直してください。")); }
