@@ -1,5 +1,8 @@
 import * as L from "./logic.js";
-import { connectAI, failure } from "./ai.js";
+import { connectAI, failure, onClaude } from "./ai.js";
+
+// claude.ai の外では、ページから送れる先をここに書いた所だけに絞る。キーがほかへ送られないようにするため
+if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
 const $ = s => document.querySelector(s), app = $("#app");
 const el = (tag, props = {}, ...kids) => {
@@ -59,7 +62,7 @@ function pump() {
 function ready(job) {
   if (job.answer != null) return true; if (asking.has(job) || job.due > S.ms + 60000 && !job.again) return false;
   const p = personOf(job.who);
-  if (ai && S.ai === true && !job.again) { job.again = true; think(p, job); return job.answer != null; }
+  if (talks() && !job.again) { job.again = true; think(p, job); return job.answer != null; }
   job.answer = job.learn?.length ? p.reactions[job.learn.at(-1)] : L.canned(story, S, p, job.text); return true;
 }
 let wasTyping = false;
@@ -357,7 +360,7 @@ function paintThread() {
 function compose(p, mail, sent) {
   if (S.end) return null;
   const key = "say:" + (mail ?? p.id);
-  if (ai && S.ai === null) return el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", id: "ai-on", onclick: () => setAI(true) }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => setAI(false) }, "用意された返事で遊ぶ")));
+  if (ai && S.ai === null) return el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", id: "ai-on", onclick: wantAI }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => setAI(false) }, "用意された返事で遊ぶ")));
   const input = el(mail ? "textarea" : "input", { id: "say", autocomplete: "off", maxLength: 400, placeholder: mail ? "" : "メッセージを書く", "aria-label": nameOf(p) + "への言葉", value: drafts[key] ?? "", oninput: () => drafts[key] = input.value });
   return el("form", { class: mail ? "compose" : "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; delete drafts[key]; sent?.(); send(p, t, mail); } },
     mail ? el("p", { class: "cap" }, "To: " + nameOf(p)) : null, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit", title: "送信（⌘ / Ctrl / Alt + Enter）" }, "送信")));
@@ -369,6 +372,8 @@ function talk() {
   return el("div", { class: "talk" }, el("div", { class: "who" }, list.map(x => el("button", { type: "button", "aria-current": String(x.id === p.id), onclick: () => { person = x.id; paintView(); } }, face(nameOf(x)), nameOf(x)))),
     el("div", { class: "log", id: "thread", role: "log", tabIndex: 0, "aria-label": nameOf(p) + "とのチャット" }, threadNodes(p)), compose(p, null));
 }
+const talks = () => ai && S.ai === true && (!ai.setup || ai.setup.ready());
+const wantAI = () => ai.setup ? askAI() : setAI(true);
 function setAI(on) { S.ai = on; save(); paintAide(); if (tab === "talk" || here()?.reply) paintView(true); }
 function send(p, text, mail = null) {
   const log = S.chats[p.id] ??= [], used = S.used[p.id] ??= [], job = { who: p.id, mail, text, answer: null, learn: [] };
@@ -382,12 +387,16 @@ function send(p, text, mail = null) {
   else if (plan && !go && !found.length) job.answer = plan.early[p.id];
   else if (go) { job.answer = plan.check[p.id]; job.decide = plan.id; }
   else if (weak.length && !found.length) job.answer = L.pick(S, p.hunch?.[weak[0]]) ?? p.why;
-  else if (ai && S.ai === true) think(p, job);
+  else if (talks()) think(p, job);
   else job.answer = found.length ? L.pick(S, p.reactions[found.at(-1)]) : L.canned(story, S, p, text);
   save(); paintView(true); toEnd(); if (mail) toast("メールを送信しました。");
 }
+function trouble(st, why) {
+  if (why === "denied") st.ai = false; if (st !== S) return; const n = ai.label;
+  toast({ denied: `${n}を使わない設定になったので、用意された返事で続けます。`, busy: `${n}が混み合っているか、利用枠の上限に達しています。今回は用意された返事になります。`, key: `${n}のキーが使えませんでした。左上のメニューの「返信の設定」で入れ直せます。今回は用意された返事になります。`, credit: `${n}の残高が足りないようです。今回は用意された返事になります。`, model: `選んだモデルを使えませんでした。左上のメニューの「返信の設定」で変えられます。` }[why] ?? `${n}につながらなかったので、今回は用意された返事になります。`);
+}
 async function think(p, job) {
-  const say = async q => { try { return await ai.reply(q, () => {}); } catch (e) { if (failure(e) !== "error") throw e; return await ai.reply(q, () => {}); } };
+  const say = async q => { try { return await ai.reply(q); } catch (e) { if (failure(e) !== "error") throw e; return await ai.reply(q); } };
   const st = S, n = p.id + ":n", count = st.used[n] ?? 0, plain = () => job.learn.length ? L.pick(st, p.reactions[job.learn.at(-1)]) : L.canned(story, st, p, job.text);
   if (count >= story.chatLimit) { job.answer = count === story.chatLimit && !job.learn.length ? story.chatLimitLine : plain(); st.used[n] = count + 1; return; }
   st.used[n] = count + 1; asking.add(job);
@@ -400,8 +409,7 @@ async function think(p, job) {
     const text = (await say(L.prompt(story, after, p, job.text, { mail: !!job.mail, clock: clock(), learn: job.learn, must: job.learn.length ? L.pick(st, p.reactions[job.learn.at(-1)]) : "" }))).trim().replace(/^「([^「」]*)」$/, "$1");
     job.answer = !text || L.leaks(after, p, text) ? plain() : text;
   } catch (e) {
-    const why = failure(e); job.answer = plain(); if (why === "denied") st.ai = false;
-    if (st === S) toast(why === "denied" ? "Claudeを使わない設定になったので、用意された返事で続けます。" : why === "busy" ? "Claudeが混み合っているか、利用枠の上限に達しています。今回は用意された返事になります。" : "Claudeにつながらなかったので、今回は用意された返事になります。");
+    const why = failure(e); job.answer = plain(); trouble(st, why);
   }
   asking.delete(job); if (st === S) save();
 }
@@ -429,16 +437,16 @@ function paintAide() {
   const box = wins.aide?.querySelector(".talk"); if (!box) return;
   const line = m => el("div", { class: "line " + m.role }, el("p", { class: "say" + (m.role === "me" ? " me" : "") }, m.text));
   const had = document.activeElement?.id === "ask", input = el("input", { id: "ask", autocomplete: "off", maxLength: 300, placeholder: story.aide.name + "に聞く", "aria-label": story.aide.name + "への言葉", value: drafts.aide ?? "", oninput: () => drafts.aide = input.value });
-  const form = S.end ? null : ai && S.ai === null ? el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", onclick: () => setAI(true) }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", onclick: () => setAI(false) }, "用意された返事で遊ぶ")))
+  const form = S.end ? null : ai && S.ai === null ? el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", onclick: wantAI }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", onclick: () => setAI(false) }, "用意された返事で遊ぶ")))
     : el("form", { class: "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t || musing) return; delete drafts.aide; S.aide.log.push({ role: "me", text: t }); save(); answerAide(t); } }, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit", disabled: musing }, "送信")));
   box.replaceChildren(...[el("div", { class: "log", role: "log", tabIndex: 0, "aria-label": story.aide.name + "との会話" }, line({ role: "them", text: story.aide.first }), S.aide.log.map(line), musing ? el("p", { class: "cap" }, "考えています…") : null), form].filter(Boolean)); asideEnd(); if (had) $("#ask")?.focus({ preventScroll: true });
 }
 async function answerAide(text) {
   const st = S, a = L.aideAnswer(story, st, text); musing = true; paintAide(); const wait = new Promise(r => setTimeout(r, 900 + Math.random() * 900)); let out = a.text;
-  if (ai && st.ai === true && !a.fixed && (st.used["aide:n"] ??= 0) < story.chatLimit * 2) {
+  if (ai && st.ai === true && (!ai.setup || ai.setup.ready()) && !a.fixed && (st.used["aide:n"] ??= 0) < story.chatLimit * 2) {
     st.used["aide:n"]++;
-    try { const t = (await ai.reply(L.aidePrompt(story, { ...st, aide: { ...st.aide, log: st.aide.log.slice(0, -1) } }, text, { hint: a.hint, clock: clock() }), () => {})).trim(); if (t && !L.tooFar(story, st, t, a.text + text)) out = t; }
-    catch (e) { if (failure(e) === "denied") st.ai = false; }
+    try { const t = (await ai.reply(L.aidePrompt(story, { ...st, aide: { ...st.aide, log: st.aide.log.slice(0, -1) } }, text, { hint: a.hint, clock: clock() }))).trim(); if (t && !L.tooFar(story, st, t, a.text + text)) out = t; }
+    catch (e) { trouble(st, failure(e)); }
   }
   await wait; musing = false; st.aide.log.push({ role: "them", text: out }); if (st.aide.log.length > 200) st.aide.log.splice(0, 100); if (st === S) { save(); paintAide(); }
 }
@@ -464,7 +472,7 @@ function finish(id, late) {
   S = next; store.set(S); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off");
   setTimeout(() => { off(); lock(); }, 2600);
 }
-const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai || null, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
+const goBack = S1 => { S = { ...S1, endings: S.endings, ai: ai?.setup ? S.ai : S.ai || null, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
 function restore() {
   const seen = story.endings.flatMap(e => kinds(e).filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
   dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、メモは消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.flatMap(kinds).length}：${seen.join("")}` : ""].filter(Boolean),
@@ -472,7 +480,28 @@ function restore() {
 }
 const stampOf = ms => stamp(ms);
 function shutDown() { S.end ? lock() : dialog(story.leave.title, story.leave.text, [["システム終了", () => finish(story.leave.ending), "yes"], ["キャンセル"]]); }
-function askAI() { dialog("返信の作り方を選んでください", ai.notice, [["Claudeを使う", () => setAI(true), "ai-on"], ["使わない（用意された返事で進む）", () => setAI(false), "ai-off"]]); }
+// 自分のAPIキーを入れる画面。キーは表示せず、物語の記録にも入れない
+function askKey(chosen = null) {
+  const u = ai.setup, had = u.current; let on = had?.service ?? "claude", busyNow = false;
+  const key = el("input", { id: "key", type: "password", autocomplete: "off", spellcheck: false }), model = el("select", { id: "model" }), keep = el("input", { id: "keep", type: "checkbox", checked: !!had?.keep }), msg = el("p", { class: "warn", role: "alert" }), get = el("a", { target: "_blank", rel: "noopener noreferrer" }), kn = el("span");
+  const own = id => had?.service === id && had.hasKey, options = (list, now) => model.replaceChildren(...list.map(([v, t]) => el("option", { value: v, selected: v === now }, t)));
+  const paint = () => { const s = u.services[on]; kn.textContent = s.keyName; key.value = ""; key.placeholder = own(on) ? "設定済み（変えるときだけ入れる）" : s.hint; get.href = s.get; get.textContent = `${s.name}の${s.keyName}を作る`; msg.textContent = "";
+    const list = own(on) && !s.models.some(m => m[0] === had.model) ? [...s.models, [had.model, had.model]] : s.models; options(list, own(on) ? had.model : list[0][0]); };
+  const pick = el("div", { class: "pick", role: "radiogroup", "aria-label": "使うAI" }, Object.entries(u.services).map(([id, s]) => el("label", {}, el("input", { type: "radio", name: "service", value: id, checked: id === on, onchange: () => { on = id; paint(); } }), s.name)));
+  const go = el("button", { class: "btn", type: "submit", id: "ai-on" }, "このキーを使う");
+  const close = veil(el("form", { class: "box setup", onsubmit: async e => {
+    e.preventDefault(); if (busyNow) return; busyNow = go.disabled = true; msg.textContent = "キーを確かめています…"; const at = on;
+    try { await u.use({ service: at, key: key.value, model: model.value, keep: keep.checked }); close(); chosen ? chosen() : setAI(true); toast(`${ai.label}につながりました。`); }
+    catch (x) { const s = u.services[at]; if (x.ids?.length && at === on) options(x.ids.map(i => [i, i]), x.ids[0]);
+      msg.textContent = { key: `${s.keyName}が正しくないか、使えない状態です。`, busy: "混み合っています。少し待ってから、もう一度お試しください。", credit: "残高が足りないようです。", model: x.ids?.length ? "選んだモデルは、いま提供されていません。使えるモデルを並べたので、選び直してください。" : "選んだモデルを使えませんでした。" }[x.kind] ?? `${s.name}につながりませんでした。通信の状態を確かめてください。`; }
+    busyNow = go.disabled = false;
+  } }, el("h2", {}, chosen ? "自分のAPIキーで遊ぶ" : "返信の作り方を選んでください"), chosen ? null : el("p", {}, ai.notice), pick, el("label", { class: "field" }, kn, key), el("p", { class: "cap" }, get), el("label", { class: "field" }, el("span", {}, "モデル"), model),
+    el("label", { class: "check" }, keep, "このブラウザにキーを覚えておく"), el("p", { class: "cap" }, "覚えない場合は、タブを閉じると消えます。共用のパソコンでは覚えさせないでください。"),
+    el("p", { class: "cap" }, "書いたメール、チャット、AIへの質問が、選んだサービスへ直接送られます。料金はキーの持ち主にかかります。名前や連絡先は書かないでください。"), msg,
+    el("div", { class: "row" }, go, el("button", { class: "btn sub", type: "button", id: "ai-off", onclick: () => { close(); if (!chosen) setAI(false); } }, chosen ? "やめる" : "使わない（用意された返事で進む）"), had ? el("button", { class: "btn sub", type: "button", id: "forget", onclick: () => { u.forget(); close(); chosen ? gate() : setAI(false); toast("キーを消しました。"); } }, "キーを消す") : null)));
+  paint();
+}
+function askAI() { if (ai.setup) return askKey(); dialog("返信の作り方を選んでください", ai.notice, [["Claudeを使う", () => setAI(true), "ai-on"], ["使わない（用意された返事で進む）", () => setAI(false), "ai-off"]]); }
 
 // ---- 起動 ----
 function sysMenu(open) { const b = $("#sys"); if (!b) return; b.setAttribute("aria-expanded", String(open)); b.nextSibling.hidden = !open; }
@@ -499,13 +528,24 @@ function lock() {
   if (playing) save(); playing = false; if (!S) { const old = store.get(story.id); S = old && (old.edition ?? 1) === (story.edition ?? 1) ? old : { ...L.newState(story), ai: old?.ai || null }; } // 物語を書き直したときは、最初から始める
   const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
-    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai !== true && !S.end) askAI(); } }, "ログイン")),
-    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null));
+    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && !talks() && !S.end && !(ai.setup && S.ai === false)) askAI(); } }, "ログイン")),
+    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
+}
+// claude.ai の外で開いたときの入口。何と話すかを選ぶと、ログイン画面へ進む
+function gate() {
+  playing = false; const u = ai.setup, ready = u.ready();
+  const go = on => { S = null; if (many) return shelf(on); lock(); S.ai = on; if (S.wall) store.set(S); };
+  const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
+  app.replaceChildren(el("div", { class: "gate" }, el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
+    card("claude.ai版", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiで遊ぶ")),
+    card("自分のAPIキー", "登場人物と、自由な言葉で話せます。ClaudeかさくらのAI Engineのキーを使います。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "キーを変える" : "キーを入れて遊ぶ")),
+    card("AIなし", "登場人物は、用意された返事をします。アカウントもキーもいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
+    el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。")));
 }
 let list = [], many = false;
-function shelf() {
+function shelf(on = null) {
   playing = false;
-  app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); lock(); } }, x.title), "　" + x.blurb))));
+  app.replaceChildren(el("div", { class: "title" }, el("h1", {}, "物語を選ぶ"), list.map(x => el("p", {}, el("button", { class: "btn", type: "button", onclick: async () => { await load(x.id); lock(); if (on !== null) S.ai = on; } }, x.title), "　" + x.blurb))));
 }
 async function load(id) { base = `stories/${id}/`; story = await json(base + "story.json"); S = null;
   for (const e of story.endings) for (const k of kinds(e)) e[k].mails.forEach((m, i) => story.mails.push({ ...m, id: `${e.id}:${k}:${i}`, ending: `${e.id}:${k}` })); }
@@ -515,6 +555,7 @@ async function start(hot) {
     list = await json("stories/index.json"); many = list.length > 1;
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
+  if (!onClaude) { ai = await connectAI(); return gate(); }
   Object.assign(drafts, hot?.drafts);
   if (hot?.S && hot.playing && (hot.S.edition ?? 1) === (story.edition ?? 1)) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();

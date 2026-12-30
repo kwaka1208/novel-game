@@ -10,11 +10,11 @@
 python3 -m http.server 8000
 ```
 
-ブラウザで http://localhost:8000 を開きます。会話のAIはclaude.aiの上でだけ動き、手元では用意された返事で最後まで遊べます。
+ブラウザで http://localhost:8000 を開きます。最初のページで、claude.ai版、自分のAPIキー、AIなしのどれで遊ぶかを選びます。
 
 ## 構成と物語の書き方
 
-- `engine.js` 画面、`logic.js` 規則、`ai.js` 会話AIとの接続。物語の中身は持たない。
+- `engine.js` 画面、`logic.js` 規則、`ai.js` 会話AIとの接続、`api.js` 自分のAPIキーで使うときの接続。物語の中身は持たない。
 - `stories/<id>/story.json` と画像が物語。`stories/index.json` に1行足すと、題名の画面に並ぶ。
 - 話は、人に伝えたことで進む。`insights` の `say` に、その気づきを言い当てたとみなす言葉を書く（`words` は「AかB」の組を並べ、全部に当たると成立。`to` で相手を絞れる）。`any` は、裏づけとして先に目にしているべき事実の組。見ていないと、相手は人物の `why` を返す。
 - 本文の印: `{{事実のid|文}}` は、開いたときに「見た」と記録する文（画面には印を出さない）、`[[言葉]]` は検索できる言葉（点検用）、`<<ページid|文>>` はリンク、`# ` は見出し。
@@ -43,3 +43,12 @@ python3 -m http.server 8000
 
 - OGP画像の元データは `design/og.svg`、アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
 - 公開先のURLが変わったら、`index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
+
+## 会話のAI
+
+- claude.ai の中で開くと、遊ぶ人のClaudeアカウントで話す。それ以外では、遊ぶ人が自分のAPIキー（Claude、またはさくらのAI Engineのアカウントトークン）を入れる。
+- claude.ai版のリンクは `api.js` の `CLAUDE_VERSION`。ほかの人が開けるのは、claude.ai の側で共有してから。
+- ブラウザから各社のAPIへ直接送り、中継サーバーは置かない。キーはブラウザの中だけに置く。覚えない設定なら `sessionStorage`、覚える設定なら `localStorage`（どちらも `novel:ai`）。物語の記録とは分けてある。
+- ページから送れる先は、`engine.js` の先頭の Content-Security-Policy で絞っている。接続先を増やすときは、`api.js` の `SERVICES` とここの両方に足す。
+- `localStorage` は同じドメインのページどうしで共有される。`github.io` で公開するなら、同じアカウントのほかのページに、信頼できないスクリプトを置かない。
+- つながらないとき、残高がないとき、混み合っているときは、用意された返事に切り替わる。
