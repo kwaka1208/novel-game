@@ -20,6 +20,7 @@ s.history.forEach(t => text(t, "履歴"));
 for (const c in s.clues) if (!places[c]) bad.push(`手がかり ${c} の置き場所がない`);
 for (const i of s.insights) i.any.flat(2).forEach(c => known(c) || bad.push(`${i.id} の材料 ${c} がない`));
 for (const p of s.people) { [...p.asks, ...p.knows].flatMap(a => [a.needs, a.until]).flat().filter(Boolean).concat(Object.keys(p.reactions), p.hideUntil ?? []).forEach(n => known(n) || bad.push(`${p.id} の条件 ${n} がない`)); for (const i of ins) if (!p.reactions[i]) bad.push(`${p.id} に ${i} への反応がない`); }
+if (s.truth) { if (s.truth.photo) img(s.truth.photo.src, "全容"); known(s.truth.needs) || bad.push(`全容の条件 ${s.truth.needs} がない`); for (const e of s.endings) for (const k of ["part", "full"]) if (e[k] && !s.truth.yours[`${e.id}:${k}`]) bad.push(`全容に、結末 ${e.id}:${k} の文がない`); }
 for (const e of s.endings) for (const p in e.check ?? {}) if (!s.people.some(x => x.id === p)) bad.push(`${e.id} の相手 ${p} がいない`);
 for (const e of s.endings) if (!e.say && s.leave.ending !== e.id) bad.push(`${e.id} を選ぶ言葉がない`);
 for (const i of s.insights) if (!i.say?.length) bad.push(`${i.id} を伝える言葉がない`);

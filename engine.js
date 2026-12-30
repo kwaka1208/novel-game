@@ -340,14 +340,14 @@ function mailBox(n) {
   const side = el("nav", { class: "boxes", "aria-label": "メールの箱" }, Object.entries(BOXES).map(([id, name]) => el("button", { type: "button", "aria-current": String(box === id), "data-box": id, onclick: () => goTo({ kind: "mail", box: id }) }, name, id === "inbox" && unread() ? el("b", {}, String(unread())) : null)));
   return el("div", { class: "mail" }, el("div", { class: "brand" }, story.mailName), side, m ? letter(m, n) : box === "sent"
     ? rows(info.filter(o => o.log.some(e => e.role === "me")).map(({ x, log }) => { const e = log.findLast(e => e.role === "me"); return { id: x.id, who: "宛先: " + nameOf(personOf(x.talk)), subject: "Re: " + x.subject, text: e.text, date: short(e.at), old: true }; }), "sent", "送ったメールはありません。")
-    : rows(info.filter(({ x }) => box === "inbox" || S.stars?.includes(x.id)).map(({ x, log, end }) => ({ id: x.id, who: x.from + (log.length ? `、自分 ${log.length + 1}` : ""), subject: x.subject, text: end?.text ?? L.plain(x.body.filter(Boolean).join(" ")), date: end ? short(end.at) : when(x), old: S.read.includes(x.id) && !S.fresh[x.id], star: true })), box, "スターを付けたメールはありません。"));
+    : rows(info.filter(({ x }) => box === "inbox" || S.stars?.includes(x.id)).map(({ x, log, end }) => ({ id: x.id, who: x.from + (log.length ? `、自分 ${log.length + 1}` : ""), subject: x.subject, text: end?.text ?? L.plain(x.body.filter(Boolean).join(" ")), date: end ? short(end.at) : when(x), old: S.read.includes(x.id) && !S.fresh[x.id], star: true })), box, "スターを付けたメールはありません。"), m && !m.openReply || !m && box === "inbox" ? closing() : null);
 }
 function rows(list, box, none) {
   return el("div", { class: "rows" }, list.length ? list.map(x => el("div", { class: "mrow" + (x.old ? "" : " new") }, x.star ? star(x.id) : el("span", { class: "star" }),
     el("button", { type: "button", class: "open", "data-mail": x.id, onclick: () => goTo({ kind: "mail", id: x.id, box, toEnd: x.old && threadOf(story.mails.find(m => m.id === x.id).talk, x.id).length > 0 }) }, el("span", { class: "from" }, x.who), el("span", { class: "sub" }, el("b", {}, x.subject), el("span", {}, " - " + x.text)), el("span", { class: "date" }, x.date)))) : el("p", { class: "none" }, none));
 }
 function letter(m, n) {
-  const blank = m.openReply && el("form", { class: "compose", onsubmit: e => { e.preventDefault(); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off"); setTimeout(() => { off(); lock(); }, 2600); } }, el("p", { class: "cap" }, "To: " + m.from), el("div", { class: "write" }, el("textarea", { id: "say", "aria-label": m.from + "への返信", maxLength: 400 }), el("button", { class: "btn", type: "submit", title: "送信（⌘ / Ctrl / Alt + Enter）" }, "送信")));
+  const blank = m.openReply && el("form", { class: "compose", onsubmit: e => { e.preventDefault(); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off"); setTimeout(() => { off(); story.truth ? truth() : lock(); }, 2600); } }, el("p", { class: "cap" }, "To: " + m.from), el("div", { class: "write" }, el("textarea", { id: "say", "aria-label": m.from + "への返信", maxLength: 400 }), el("button", { class: "btn", type: "submit", title: "送信（⌘ / Ctrl / Alt + Enter）" }, "送信")));
   if (blank) setTimeout(() => blank.isConnected && blank.querySelector("textarea").focus({ preventScroll: true }), 50);
   const p = !S.end && m.talk && story.people.find(x => x.id === m.talk);
   return el("article", { class: "letter" }, el("h3", {}, m.subject, el("span", { class: "tag" }, "受信トレイ")),
@@ -488,6 +488,20 @@ function finish(id, late) {
   S = next; store.set(S); const off = veil(el("p", { class: "dark" }, "")); document.querySelector(".veil").classList.add("off");
   setTimeout(() => { off(); lock(); }, 2600);
 }
+// 事件の全容。後日のメールをすべて読むと開けるようになる。真相にたどり着いていないときは、先に確かめる
+const canTell = () => !!story.truth && !!S?.end && story.mails.every(m => m.ending !== S.end || S.read.includes(m.id));
+const askTruth = () => L.has(S, story.truth.needs) ? truth() : dialog(story.truth.title, story.truth.warn, [["前の状態に戻す", restore, "truth-back"], ["全容を読む", truth, "truth-go"]]);
+const closing = () => canTell() ? el("div", { class: "closing" }, el("p", {}, "物語は、ここで終わりです。"), el("button", { type: "button", class: "btn", id: "truth", onclick: askTruth }, story.truth.button)) : null;
+function truth() {
+  if (playing) save(); playing = false;
+  const t = story.truth, all = story.endings.flatMap(e => kinds(e).map(k => [`${e.id}:${k}`, e[k].title])), para = x => x.map(p => el("p", {}, p));
+  app.replaceChildren(el("div", { class: "intro truth", tabIndex: -1 }, el("div", {}, el("p", { class: "name" }, document.title), el("h1", {}, t.title), para(t.lead),
+    t.photo ? el("figure", {}, el("img", { src: base + t.photo.src, alt: t.photo.alt }), el("figcaption", {}, t.photo.caption)) : null,
+    t.parts.map(([h, body]) => [el("h2", {}, h), para(body)]).flat(2), el("h2", {}, t.cluesTitle), el("dl", {}, t.clues.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))),
+    el("h2", {}, `${t.yoursTitle}「${all.find(x => x[0] === S.end)[1]}」`), para(t.yours[S.end]), el("p", { class: "count" }, `結末は、ほかにもあります。これまでに迎えた結末 ${all.filter(x => S.endings.includes(x[0])).length}／${all.length}`),
+    el("div", { class: "row" }, el("button", { type: "button", class: "btn", id: "truth-close", onclick: () => lock() }, "Macに戻る"), el("button", { type: "button", class: "btn sub", id: "truth-restore", onclick: restore }, "前の状態に戻して、別の結末を探す")))));
+  $(".truth").focus({ preventScroll: true });
+}
 const goBack = S1 => { S = { ...S1, endings: S.endings, ai: ai?.setup ? S.ai : S.ai || null, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
 function restore() {
   const seen = story.endings.flatMap(e => kinds(e).filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
@@ -524,7 +538,7 @@ function sysMenu(open) { const b = $("#sys"); if (!b) return; b.setAttribute("ar
 function bar() {
   const item = (t, id, run) => el("button", { type: "button", id, onclick: () => { sysMenu(false); run(); } }, t);
   return el("div", { class: "bar" }, el("div", { class: "sys" }, el("button", { type: "button", id: "sys", "aria-expanded": "false", onclick: e => sysMenu(e.currentTarget.getAttribute("aria-expanded") !== "true") }, story.machine),
-    el("div", { hidden: true }, item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
+    el("div", { hidden: true }, item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), canTell() ? item(story.truth.button + "…", "truth-menu", askTruth) : null, item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
 }
 function desktop() {
   playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now(); const open = S.open ?? [];
@@ -553,7 +567,7 @@ function lock(told = false) {
   const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
     el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && !talks() && !S.end && !(ai.setup && S.ai === false)) askAI(); } }, "ログイン")),
-    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, story.intro ? el("button", { type: "button", class: "again", id: "about", onclick: () => intro() }, "物語の背景を読む") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
+    canTell() ? el("button", { type: "button", class: "again", id: "truth", onclick: askTruth }, story.truth.button) : null, S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, story.intro ? el("button", { type: "button", class: "again", id: "about", onclick: () => intro() }, "物語の背景を読む") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
 }
 // claude.ai の外で開いたときの入口。何と話すかを選ぶと、ログイン画面へ進む
 function gate() {
