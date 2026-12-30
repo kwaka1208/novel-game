@@ -99,7 +99,7 @@ const APPS = {
   web: { name: "ブラウザ", icon: '<rect x="3" y="6" width="34" height="28" rx="6" fill="#0a84ff"/><path d="M3 15h34" stroke="#fff" stroke-width="2"/><circle cx="19" cy="24" r="5" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M23 28l4 4" stroke="#fff" stroke-width="2.5"/>' },
   finder: { name: "ファインダー", icon: '<rect x="3" y="5" width="34" height="30" rx="7" fill="#e9f3ff"/><path d="M8 13a2 2 0 0 1 2-2h7l3 3h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#3b9cf5"/><path d="M8 18h24v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#6cbcff"/>' },
   term: { name: "ターミナル", icon: '<rect x="3" y="6" width="34" height="28" rx="6" fill="#1e1e1e"/><path d="M10 15l6 5-6 5M20 27h9" stroke="#e9efe8" stroke-width="3" fill="none"/>' },
-  book: { name: "手帳", icon: '<rect x="7" y="4" width="27" height="32" rx="4" fill="#ff9f0a"/><rect x="11" y="4" width="3" height="32" fill="#c97700"/><path d="M19 13h10M19 19h10M19 25h6" stroke="#fdf3e6" stroke-width="2.5"/>' }
+  book: { name: "メモ", icon: '<rect x="7" y="4" width="27" height="32" rx="4" fill="#ff9f0a"/><rect x="11" y="4" width="3" height="32" fill="#c97700"/><path d="M19 13h10M19 19h10M19 25h6" stroke="#fdf3e6" stroke-width="2.5"/>' }
 };
 const apps = () => story.apps ?? ["web", "finder", "book"]; // ターミナルを使う物語は、ここに "term" を足す
 let wins = {}, z = 10;
@@ -406,9 +406,9 @@ function deliver(job) {
   repaintMail(); notify(job.mail ? story.mailName : story.chatName, nameOf(p), job.answer);
 }
 
-// ---- 手帳 ----
+// ---- メモ ----
 // 自由に書けるメモ。物語の進み方には関わらない
-function makeBook() { const t = el("textarea", { id: "memo", "aria-label": "手帳", placeholder: "覚えておきたいことを、自由に書けます。", value: S.memo ?? "", oninput: () => { S.memo = t.value; } }); t.addEventListener("change", save); return makeWin("book", "手帳", t); }
+function makeBook() { const t = el("textarea", { id: "memo", "aria-label": "メモ", placeholder: "覚えておきたいことを、自由に書けます。", value: S.memo ?? "", oninput: () => { S.memo = t.value; } }); t.addEventListener("change", save); return makeWin("book", "メモ", t); }
 
 // ---- 決断と結末 ----
 function veil(...kids) {
@@ -432,7 +432,7 @@ function finish(id) {
 const goBack = S1 => { S = { ...S1, endings: S.endings, ai: S.ai, wall: S1.ms ? Date.now() : null }; F = { at: "home", sel: null, q: "", past: [] }; Object.keys(drafts).forEach(k => delete drafts[k]); store.set(S); playing = false; lock(); };
 function restore() {
   const seen = story.endings.flatMap(e => ["part", "full"].filter(k => S.endings.includes(`${e.id}:${k}`)).map(k => `「${e[k].title}」`));
-  dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、手帳は消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.length * 2}：${seen.join("")}` : ""].filter(Boolean),
+  dialog("前の状態に戻す", ["選んだ時点のあとに書いたメール、チャット、メモは消えます。", seen.length ? `これまでに迎えた結末 ${seen.length}／${story.endings.length * 2}：${seen.join("")}` : ""].filter(Boolean),
     [S.end && S.before ? [`${Object.values(stampOf(S.before.ms)).join(" ")}の状態`, () => goBack(S.before), "resume"] : null, [`最初の状態（${Object.values(stampOf(0)).join(" ")}）`, () => goBack(L.newState(story)), "reset"], ["やめる", null, "stop"]].filter(Boolean).sort((a, b) => S.end ? 0 : (a[2] === "reset") - (b[2] === "reset")));
 }
 const stampOf = ms => stamp(ms);
@@ -458,7 +458,8 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys"))
 function lock() {
   if (playing) save(); playing = false; S ??= store.get(story.id) ?? L.newState(story); const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
-    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai === null && !S.end) askAI(); } }, "ログイン"))));
+    el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && S.ai === null && !S.end) askAI(); } }, "ログイン")),
+    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null));
 }
 let list = [], many = false;
 function shelf() {
