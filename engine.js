@@ -440,7 +440,7 @@ function paintAide() {
   const had = document.activeElement?.id === "ask", input = el("input", { id: "ask", autocomplete: "off", maxLength: 300, placeholder: story.aide.name + "に聞く", "aria-label": story.aide.name + "への言葉", value: drafts.aide ?? "", oninput: () => drafts.aide = input.value });
   const form = S.end ? null : ai && S.ai === null ? el("div", { class: "note" }, ai.notice, el("div", {}, el("button", { class: "btn", type: "button", onclick: wantAI }, "自由な言葉で話す"), el("button", { class: "btn sub", type: "button", onclick: () => setAI(false) }, "用意された返事で遊ぶ")))
     : el("form", { class: "ask", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (!t || musing) return; delete drafts.aide; S.aide.log.push({ role: "me", text: t }); save(); answerAide(t); } }, el("div", { class: "write" }, input, el("button", { class: "btn", type: "submit", disabled: musing }, "送信")));
-  box.replaceChildren(...[el("div", { class: "log", role: "log", tabIndex: 0, "aria-label": story.aide.name + "との会話" }, line({ role: "them", text: story.aide.first }), S.aide.log.map(line), musing ? el("p", { class: "cap" }, "考えています…") : null), form].filter(Boolean)); asideEnd(); if (had) $("#ask")?.focus({ preventScroll: true });
+  box.replaceChildren(...[el("div", { class: "log", role: "log", tabIndex: 0, "aria-label": story.aide.name + "との会話" }, line({ role: "them", text: story.aide.first }), S.aide.log.map(line), musing ? el("p", { class: "cap" }, "考えています…") : null), form].filter(Boolean)); asideEnd(); if (had) $("#ask")?.focus({ preventScroll: true, focusVisible: false });
 }
 async function answerAide(text) {
   const st = S, a = L.aideAnswer(story, st, text); musing = true; paintAide(); const wait = new Promise(r => setTimeout(r, 900 + Math.random() * 900)); let out = a.text;
@@ -526,10 +526,10 @@ document.addEventListener("keydown", e => {
   e.preventDefault(); if (!e.repeat) e.target.form.requestSubmit();
 });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
-// 物語の背景。初めて始めるときに、ログイン画面の手前で見せる。あとからは、ログイン画面のボタンで読み返せる
-function intro() {
+// 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる（claude.ai の中では、ログイン画面の手前）。あとからは、ログイン画面のボタンで読み返せる
+function intro(next = () => lock(true), label = story.intro.button) {
   const n = story.intro;
-  app.replaceChildren(el("div", { class: "intro" }, el("div", {}, el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => lock(true) }, n.button)))); $("#enter").focus({ preventScroll: true });
+  app.replaceChildren(el("div", { class: "intro" }, el("div", {}, el("p", { class: "name" }, document.title), el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => next() }, label)))); $("#enter").focus({ preventScroll: true, focusVisible: false });
 }
 // ログイン画面。机の上の付せんを見せる
 function lock(told = false) {
@@ -538,15 +538,15 @@ function lock(told = false) {
   const t = stamp((S.ms ?? 0) + away());
   app.replaceChildren(el("div", { class: "login" }, el("p", { class: "day" }, t.day), el("p", { class: "time" }, t.time), S.end ? null : el("div", { class: "sticky" }, story.loginNote.map(x => el("p", {}, x))),
     el("div", { class: "user" }, face(story.user), el("b", {}, story.user), el("button", { type: "button", class: "btn", id: "login", onclick: () => { desktop(); save(); if (ai && !talks() && !S.end && !(ai.setup && S.ai === false)) askAI(); } }, "ログイン")),
-    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, story.intro ? el("button", { type: "button", class: "again", id: "about", onclick: intro }, "物語の背景を読む") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
+    S.wall ? el("button", { type: "button", class: "again", id: "again", onclick: () => dialog("最初の状態に戻しますか？", "これまでのメール、チャット、メモはすべて消えます。", [["やめる"], ["最初の状態に戻す", () => goBack(L.newState(story)), "reset"]]) }, "最初の状態に戻す") : null, story.intro ? el("button", { type: "button", class: "again", id: "about", onclick: () => intro() }, "物語の背景を読む") : null, ai?.setup ? el("button", { type: "button", class: "again", id: "ways", onclick: gate }, "遊び方を選び直す") : null));
 }
 // claude.ai の外で開いたときの入口。何と話すかを選ぶと、ログイン画面へ進む
 function gate() {
   playing = false; const u = ai.setup, ready = u.ready();
-  const go = on => { S = null; if (many) return shelf(on); lock(); S.ai = on; if (S.wall) store.set(S); };
+  const go = on => { S = null; if (many) return shelf(on); lock(true); S.ai = on; if (S.wall) store.set(S); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
   app.replaceChildren(el("div", { class: "gate" }, el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
-    card("claude.ai版", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiで遊ぶ")),
+    card("claude.ai版", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiで遊ぶ")),
     card("自分のAPIキー", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineのキーが使えます。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "キーを変える" : "キーを入れて遊ぶ")),
     card("AIなし", "登場人物は、用意された返事をします。アカウントもキーもいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
     el("p", { class: "cap" }, "途中の記録は、このブラウザに残ります。claude.ai版の記録とは別です。")));
@@ -564,7 +564,7 @@ async function start(hot) {
     list = await json("stories/index.json"); many = list.length > 1;
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
-  if (!onClaude) { ai = await connectAI(); return gate(); }
+  if (!onClaude) { ai = await connectAI(); const old = store.get(story.id); return many || !story.intro || old?.wall && (old.edition ?? 1) === (story.edition ?? 1) ? gate() : intro(gate, "遊び方を選ぶ"); }
   Object.assign(drafts, hot?.drafts);
   if (hot?.S && hot.playing && (hot.S.edition ?? 1) === (story.edition ?? 1)) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();
