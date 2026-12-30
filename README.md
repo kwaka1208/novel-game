@@ -38,3 +38,8 @@ python3 -m http.server 8000
   - `skip` に当てはまるメールは届かない。文面は届いたときに決まる。同じ相手への返事を待つあいだは次のメールは届かず、返事から3分以上あける。
 - 使うアプリは `apps` で選ぶ（`web` `finder` `book` `term`）。第1話はターミナルを使わないが、機能は残してあり、`"term"` を足すと出る。
 - 時計は実時間で進み、ページを閉じていたあいだも進む。次に開いたとき、そのあいだに届いた返事やメールを届いた順に並べる。返事までの秒数は人物の `delay`（`mail` と `chat`、最短と最長）、あとから届くメールは `after` で決める。`told` は「その人にその気づきを伝えたら届く」。
+
+## OGP画像とアイコン
+
+- OGP画像の元データは `design/og.svg`、アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
+- 公開先のURLが変わったら、`index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
