@@ -73,3 +73,12 @@ python3 -m http.server 8000
 - claude.ai版は `python3 tools/build-claude.py daitaiki dist/daitaiki` で組み立てる（1作目は `hikitsugi`）。中身は同じで、入口の場所だけがちがう。場所は https://claude.ai/artifact/7Z8gxCmY7hbVzbMvpfhqur 。
 - 過去のやり取りは `talk/*.txt`。`@日時` のあとに、`<` が相手、`>` が電話の持ち主の言葉。`fumi-2.txt` は `python3 tools/make-daitaiki-talk.py` で書き出すので、直接は直さない。
 - 直したら `node tools/check-daitaiki.mjs` で、日付や件数の食い違いを確かめる。
+
+## 体験ノベル「ミオのスマホ」（試作）
+
+- 高校2年のミオになって、ミオのスマートフォンを2週間使う。`mio/index.html` が入口。試作のあいだは、トップページにも `stories/index.json` にも載せず、URLの直接入力でだけ開く。`noindex` も付けてあり、公開するときに外す。
+- `mio/scenes.js` が物語の文と流れ、`mio/mio.js` が画面の部品、`mio/mio.css` が見た目（土台は `phone/phone.css`）。元のシナリオは `stories/mio/STORY.md`。筋を変えるときは、先にここを直す。
+- 決まった筋を時間どおりに進める作品なので、「代替機」の `story.json` の形は使わず、場面ごとの流れを上から順に書いている。会話のAIは使わない。
+- `g.until(条件, 秒, 上限)` は、条件がそろうか、操作のないまま秒数が過ぎるか、場面の始まりから上限の秒数に達するまで待つ。何もしなくても最後まで進むように、どの待ちにも上限を付ける。
+- 選ぶ言葉は `offer` で出す。`text` は送れる文、`stall` は途中で止まって消える文、`block` は予定が割りこむもの、`words` は言葉の候補に切り替えるもの。
+- 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-mio.cjs talk`、`fine`、`idle` で3つの結末まで通して確かめる（Playwright が要る）。画面の写しは `dist/mio-shots/` に入る。
