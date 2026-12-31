@@ -69,7 +69,7 @@ function step(j) {
   else if (j.do === "think") think(j.who);
 }
 function pump() {
-  if (!S?.on || S.over) return;
+  if (!S?.on || S.over || !phone) return; // 背景や遊び方の画面では進めず、電話に戻ったときに、そのぶんをまとめて進める
   const last = R.parseTime(story.deadline) - now0, goal = Math.min(S.ms + Math.max(Date.now() - S.wall, 0), last); S.wall = Date.now();
   for (let n = 0; n < 500 && S.queue.length && S.queue[0].at <= now0 + goal; n++) { const j = S.queue.shift(); S.ms = Math.max(S.ms, j.at - now0); step(j); }
   S.ms = goal; if (goal >= last) return giveBack("shop"); const t = R.hhmm(now()); document.querySelectorAll(".js-time").forEach(n => { if (n.textContent !== t) n.textContent = t; });
@@ -384,23 +384,24 @@ function flip() { const n = btn("flip", "電話を表に戻す", () => n.remove(
 // ---- 始まり ----
 // ---- 遊び方を選ぶ ----
 // S がまだないあいだは、選んだ遊び方をここに置き、受付票を書いたときに S へ写す
-let way = false;
+let way = false, resume = null;
 // ゲームを選ぶページ（トップ）へ戻る。claude.ai版は1作品だけなので出さない
 const toTop = () => onClaude ? null : el("a", { class: "to-top", href: "../" }, "ゲームを選び直す");
-// 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる
+// 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる。途中の記録があるときも、入口では必ずここから始める
 function intro(next = null) {
   phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "intro" }, toTop(), el("p", { class: "name" }, story.title), el("h1", {}, story.intro.title), story.intro.body.map(t => el("p", {}, t)), btn("ask", null, () => gate(next), "遊び方を選ぶ")))); scrollTo(0, 0);
 }
 function gate(next = null) {
-  const u = ai?.setup, ready = u?.ready(), now = S?.way ? S.ai : null;
+  const u = ai?.setup, ready = u?.ready(), now = S?.way ? S.ai : null, back = next && next === resume;
   const go = on => { way = on; told = false; if (S) { S.ai = on; S.way = true; save(); } next ? next() : reception(); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), kids);
   phone = null; app.replaceChildren(el("div", { class: "desk dark" }, el("div", { class: "gate" }, el("h1", {}, story.title), el("h2", { class: "pick" }, "遊び方を選んでください"),
+    back ? el("section", { class: "resume" }, el("h2", {}, "途中の記録があります"), el("p", {}, "下の「自分のAI」「AIなし」のどちらを選んでも、続きから始まります。"), now != null && (!now || ready) ? btn("ask", null, () => go(now), `前回と同じ遊び方で続ける（${now ? ai.label : "AIなし"}）`) : null) : null,
     onClaude ? card("Claudeと話す", "登場人物やナギが、あなたの言葉に合わせて返事をします。書いた文とこれまでのやり取りがClaudeへ送られ、あなたのClaudeの利用枠を使います。本当の名前や連絡先は書かないでください。", btn("ask", null, () => go(true), "Claudeと話す")) : null,
     !onClaude && story.claude ? card("claude.ai版で遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "ask", href: story.claude, rel: "noopener" }, "claude.aiを開く")) : null,
     u ? card("自分のAIで遊ぶ", "登場人物やナギが、あなたの言葉に合わせて返事をします。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。各社のサイトで作る「APIキー」が必要です。", ready ? btn("ask", null, () => go(true), `${ai.label}で遊ぶ`) : null, btn(ready ? "ask sub" : "ask", null, () => askKey(() => go(true), () => gate(next)), ready ? "つなぐAIを変える" : "AIをつなぐ")) : null,
     card("AIなしで遊ぶ", "登場人物は、用意された返事をします。準備はいりません。最後まで遊べます。", btn("ask", null, () => go(false), "このまま遊ぶ")),
-    now != null && next ? btn("txt", null, next, "変えずに戻る") : null,
+    now != null && next && !back ? btn("txt", null, next, "変えずに戻る") : null,
     btn("txt", null, () => intro(next), "物語の背景を読む"), toTop())));
   scrollTo(0, 0);
 }
@@ -462,6 +463,6 @@ try {
   // claude.ai の中では、つながるまで時間がかかることがある。待たずに始めて、返事を頼むときに待つ
   link = connectAI().then(a => ai = a, () => null); if (!onClaude) await link;
   history.replaceState(0, ""); history.pushState(1, "");
-  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; const on = () => { arm(); boot(); }; if (S.over) epilogue(); else if (S.way) on(); else gate(on); } else { S = null; intro(); }
+  S = load(); if (S?.on && S.edition === story.edition) { S.locked = true; const on = () => { if (S.over) return epilogue(); arm(); boot(); }; if (!onClaude) intro(resume = on); else if (S.over || S.way) on(); else gate(on); } else { S = null; intro(); }
   setInterval(pump, 500);
 } catch (e) { console.error(e); app.replaceChildren(el("p", { class: "fail" }, "読み込めませんでした。ページを開き直してください。")); }
