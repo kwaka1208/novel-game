@@ -556,7 +556,7 @@ document.addEventListener("keydown", e => {
   e.preventDefault(); if (!e.repeat) e.target.form.requestSubmit();
 });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.(".sys")) sysMenu(false); });
-// 物語の背景。入口では、途中の記録があるときも、遊び方を選ぶ前に必ず見せる（claude.ai の中では、初めて開いたときに、ログイン画面の手前で見せる）。あとからは、ログイン画面のボタンで読み返せる
+// 物語の背景。初めて開いたときに、遊び方を選ぶ前に見せる（claude.ai の中では、ログイン画面の手前）。あとからは、ログイン画面のボタンで読み返せる
 function intro(next = () => lock(true), label = story.intro.button) {
   const n = story.intro;
   app.replaceChildren(el("div", { class: "intro" }, el("div", {}, toTop(), el("p", { class: "name" }, document.title), el("h1", {}, n.title), n.body.map(t => el("p", {}, t)), el("button", { type: "button", class: "btn", id: "enter", onclick: () => next() }, label)))); $("#enter").focus({ preventScroll: true, focusVisible: false });
@@ -572,11 +572,10 @@ function lock(told = false) {
 }
 // claude.ai の外で開いたときの入口。何と話すかを選ぶと、ログイン画面へ進む
 function gate() {
-  playing = false; const u = ai.setup, ready = u.ready(), kept = many ? null : store.get(story.id), old = kept?.wall && (kept.edition ?? 1) === (story.edition ?? 1) ? kept : null;
+  playing = false; const u = ai.setup, ready = u.ready();
   const go = on => { S = null; if (many) return shelf(on); lock(true); S.ai = on; if (S.wall) store.set(S); };
   const card = (name, text, ...kids) => el("section", {}, el("h2", {}, name), el("p", {}, text), el("div", { class: "row" }, kids));
-  app.replaceChildren(el("div", { class: "gate" }, toTop(), el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"),
-    old ? el("div", { class: "resume" }, el("p", {}, "途中の記録があります。「自分のAI」「AIなし」のどちらを選んでも、続きから始まります。"), old.ai === false || old.ai && ready ? el("button", { type: "button", class: "btn", id: "go-on", onclick: () => go(old.ai) }, `前回と同じ遊び方で続ける（${old.ai ? ai.label : "AIなし"}）`) : null) : null, el("div", { class: "ways" },
+  app.replaceChildren(el("div", { class: "gate" }, toTop(), el("h1", {}, document.title), el("p", { class: "lead" }, "ブラウザで遊ぶミステリー。遊び方を選んでください。"), el("div", { class: "ways" },
     card("claude.ai版で遊ぶ", "登場人物と、自由な言葉で話せます。Claudeのアカウントがあれば、準備はいりません。会話には、あなた自身のアカウントの利用枠を使います。", el("a", { class: "btn", id: "go-claude", href: u.hosted, rel: "noopener" }, "claude.aiを開く")),
     card("自分のAIで遊ぶ", "登場人物と、自由な言葉で話せます。Claude、ChatGPT、Gemini、さくらのAI Engineから選べます。つなぐには「APIキー」（各社のサイトで作る、AIを使うための鍵）が必要です。", ready ? el("button", { class: "btn", type: "button", id: "go-key", onclick: () => go(true) }, `${ai.label}で遊ぶ`) : null, el("button", { class: ready ? "btn sub" : "btn", type: "button", id: "set-key", onclick: () => askKey(() => go(true)) }, ready ? "つなぐAIを変える" : "AIをつなぐ")),
     card("AIなしで遊ぶ", "登場人物は、用意された返事をします。アカウントも準備もいりません。最後まで遊べます。", el("button", { class: "btn", type: "button", id: "go-plain", onclick: () => go(false) }, "このまま遊ぶ"))),
@@ -597,7 +596,7 @@ async function start(hot) {
     list = (await json(ROOT + "stories/index.json")).filter(x => !document.body.dataset.story || x.id === document.body.dataset.story); many = list.length > 1;
     await load(hot?.S && list.some(x => x.id === hot.S.story) ? hot.S.story : list[0].id);
   } catch { app.replaceChildren(el("div", { class: "title" }, el("p", {}, "物語を読み込めませんでした。ページを読み込み直してください。"))); return; }
-  if (!onClaude) { ai = await connectAI(); return many || !story.intro ? gate() : intro(gate, "遊び方を選ぶ"); }
+  if (!onClaude) { ai = await connectAI(); const old = store.get(story.id); return many || !story.intro || old?.wall && (old.edition ?? 1) === (story.edition ?? 1) ? gate() : intro(gate, "遊び方を選ぶ"); }
   Object.assign(drafts, hot?.drafts);
   if (hot?.S && hot.playing && (hot.S.edition ?? 1) === (story.edition ?? 1)) { S = hot.S; desktop(); if (hot.tabs?.[hot.tab]?.length) { tabs = hot.tabs; tab = hot.tab; person = hot.person; F = hot.F ?? F; paintView(); paintFinder(); } } else if (many) shelf(); else lock();
   ai = await connectAI();
