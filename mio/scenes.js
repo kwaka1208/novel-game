@@ -19,7 +19,7 @@ export const PEOPLE = {
   friends: { name: "おひるの会（5）", face: "昼", color: "#d99a2b", group: true }, class: { name: "2年3組（34）", face: "3", color: "#6d8f5e", group: true },
   yui: { name: "ユイ", face: "ユ", color: "#d8657c" }, saki: { name: "サキ", face: "サ", color: "#4b8fb0" }, hana: { name: "ハナ", face: "ハ", color: "#8a76b8" }, riko: { name: "リコ", face: "リ", color: "#4d9a78" },
   taku: { name: "たくみ", face: "た", color: "#7a8694" }, nana: { name: "なな", face: "な", color: "#c2844f" }, ino: { name: "いの", face: "い", color: "#5d7fb5" },
-  gakudo: { name: "学童クラブ", face: "学", color: "#e08a3c" }, store: { name: "スーパーまるはち", face: "八", color: "#cc4b3c", auto: true }, city: { name: "市役所 順番のお知らせ", face: "市", color: "#5b7488", auto: true },
+  gakudo: { name: "学童クラブ", face: "学", color: "#e08a3c" }, city: { name: "市役所 順番のお知らせ", face: "市", color: "#5b7488", auto: true },
   sato: { name: "佐藤先生（担任）", face: "佐", color: "#3b7ea6", school: true }, nurse: { name: "山口先生（保健室）", face: "山", color: "#5a9c8d", school: true }, guide: { name: "学校からのお知らせ", face: "校", color: "#56636e", school: true, auto: true }
 };
 // これまでのやり取り。[日, 時刻, だれ, 文]
@@ -28,7 +28,7 @@ export const HISTORY = {
   friends: [[-3, "12:31", "yui", "あしたの放課後、3組で勉強会しよ"], [-3, "12:33", "saki", "する！お菓子もってく"], [-3, "12:40", "me", "ごめん、わたし帰るね"], [-3, "12:41", "yui", "そっかー、またね"], [-3, "12:41", "hana", "りょうかい"]],
   class: [[0, "20:05", "taku", "あした1限ってなんだっけ"], [0, "20:07", "nana", "古文"]],
   gakudo: [[-3, "17:36", "gakudo", "ソウタくん、お迎えをお待ちしています。"], [-3, "17:37", "me", "すみません、あと5分で着きます"], [-3, "17:38", "gakudo", "はい、気をつけていらしてください。"]],
-  store: [[0, "9:00", "store", "本日日曜市。お米5kgがお買い得です。"]], city: [],
+  city: [],
   sato: [[-5, "8:46", "sato", "ミオさん、おはようございます。今日は何時ごろ来られそうですか。"], [-5, "8:52", "me", "すみません、寝坊しました。1限の途中から行きます"], [-5, "8:53", "sato", "わかりました。気をつけて。"]],
   nurse: [], guide: [[-3, "16:00", "guide", "6月の行事予定をお送りします。11日（木）から進路面談が始まります。"]]
 };
@@ -105,7 +105,8 @@ export const scenes = [
     await g.sleep(D.fri, "19:10", "19:14", "自宅"); g.offer("friends", [{ id: "like", label: "いいね", like: true }, { id: "write", label: "なにか書く", stall: "楽しそう" }]);
     g.say("friends", undefined, "yui", { img: "crepe.svg", alt: "クレープを持って笑っている4人の写真。ミオは写っていない。" }); if (S.marks.again) { await g.wait(2.5); g.say("friends", "次はミオも", "yui"); }
     await g.until(() => S.done.like, 18, 160); await g.wait(3); g.shut("friends");
-    await g.sleep(D.mon2, "15:40", "15:43", "高校"); await g.wait(2); g.say("store", "本日たまご特売。1パック、おひとり様2点まで。"); await g.wait(5); g.say("gakudo", "お迎え時間変更のお知らせ：本日は16:15までにお願いいたします。"); await g.until(() => false, 8, 190);
+    await g.sleep(D.mon2, "15:40", "15:43", "高校"); await g.wait(5); // いつもの時刻になっても、誘いは来ない
+    await g.talk("class", [[0, "ユイたち、今日もカラオケ？", "nana"], [3, "うん、4人でもう向かってる", "yui"], [2, "いいなー", "nana"]]); await g.wait(6); g.say("gakudo", "お迎え時間変更のお知らせ：本日は16:15までにお願いいたします。"); await g.until(() => false, 8, 190);
   },
   // 3 窓口（2週目の月曜夜〜水曜）
   async g => {

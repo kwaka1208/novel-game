@@ -237,6 +237,8 @@ function ask(title, sub, yes, no) { const n = el("div", { class: "sheet" }, el("
 const page = (...k) => { playing = false; phone = scr = null; app.replaceChildren(el("div", { class: "desk dark" }, ...k)); scrollTo(0, 0); };
 function soundBox() { const c = el("input", { type: "checkbox", checked: sound, onchange: e => { sound = e.target.checked; } }); return el("label", { class: "snd" }, c, "通知音とアラームの音を鳴らす"); }
 function intro() { page(el("div", { class: "intro" }, el("h1", {}, INTRO.title), INTRO.body.map(t => el("p", {}, t)), el("ul", { class: "how" }, INTRO.how.map(t => el("li", {}, t))), soundBox(), btn("ask", null, () => { S = fresh(); run(); }, INTRO.button))); }
+// 前の版で途中まで遊んだ記録も、続けられるようにする
+function mend(o) { if (!o) return o; const s = { ...fresh(), ...o }; for (const id of Object.keys(s.th)) if (!PEOPLE[id]) delete s.th[id]; s.notes = s.notes.filter(n => n.to?.k !== "thread" || s.th[n.to.id]); return s; }
 function resume(old) { page(el("div", { class: "scene fin" }, el("h1", {}, INTRO.title), el("p", {}, `${dayName(old.day)}まで進んでいます`), soundBox(), btn("ask", null, () => { S = old; run(); }, "続きから"), btn("ask sub", null, () => { store(KEY, null); intro(); }, "はじめから"))); }
 function after() {
   const seen = [...S.drafts].reverse(), again = () => { store(KEY, null); location.reload(); };
@@ -254,4 +256,4 @@ async function run() {
 }
 function fit() { const h = visualViewport?.height ?? innerHeight; document.documentElement.style.setProperty("--vh", h + "px"); if (!phone) return; phone.style.zoom = innerWidth > 560 ? Math.min(1, (h - 32) / 844) : ""; }
 addEventListener("resize", fit); visualViewport?.addEventListener("resize", fit);
-fit(); const old = store(KEY); if (old?.over) { S = old; after(); } else if (old?.scene > 0) resume(old); else intro();
+fit(); const old = mend(store(KEY)); if (old?.over) { S = old; after(); } else if (old?.scene > 0) resume(old); else intro();
