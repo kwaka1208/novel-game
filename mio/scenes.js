@@ -24,7 +24,7 @@ export const PEOPLE = {
 };
 // これまでのやり取り。[日, 時刻, だれ, 文]
 export const HISTORY = {
-  mom: [[-1, "17:42", "mom", "きょう起きられなくて、ごめんね"], [-1, "17:50", "me", "いいよ。カレーでいい？"], [-1, "17:58", "mom", "うん。ありがとう"], [0, "21:15", "me", "ソウタの体操服、かわいたから入れといた"], [0, "21:31", "mom", "助かる。ごめんね"]],
+  mom: [[-1, "17:42", "mom", "買い物まかせて、ごめんね"], [-1, "17:50", "me", "いいよ。いまスーパー。カレーでいい？"], [-1, "17:58", "mom", "うん。ありがとう"], [0, "14:20", "me", "ソウタと図書館。4時には帰るね"], [0, "14:41", "mom", "ありがとう。ごめんね"]],
   friends: [[-3, "12:31", "yui", "あしたの放課後、3組で勉強会しよ"], [-3, "12:33", "saki", "する！お菓子もってく"], [-3, "12:40", "me", "ごめん、わたし帰るね"], [-3, "12:41", "yui", "そっかー、またね"], [-3, "12:41", "hana", "りょうかい"]],
   class: [[0, "20:05", "taku", "あした1限ってなんだっけ"], [0, "20:07", "nana", "古文"]],
   gakudo: [[-3, "17:36", "gakudo", "ソウタくん、お迎えをお待ちしています。"], [-3, "17:37", "me", "すみません、あと5分で着きます"], [-3, "17:38", "gakudo", "はい、気をつけていらしてください。"]],
@@ -59,7 +59,7 @@ const WORDS = [
   ["母の手続きで", "手続き", "母の手続きのことで、こまっていて。話したいです"], ["ちょっとしんどい", "しんどい", "ちょっと、しんどいです。話しに行ってもいいですか"], ["県外", "県外", "県外のこと、まだだれにも言ってなくて。話したいです"]
 ];
 const wish = S => { const w = WORDS.filter(([d]) => S.drafts.some(x => x.text === d)).map(([, label, text], i) => ({ id: "talk" + i, label, text, word: true })); return [...(w.length ? w : [{ id: "talk0", label: "うまく言えないけど", text: "うまく言えないけど、話したいです", word: true }]), fine]; };
-const good = { app: "talk", title: "お母さん", text: "ソウタ寝たよ。ミオも早く寝てね", to: { k: "thread", id: "mom" } }, nurse = { app: "school", title: "山口先生（保健室）", to: { k: "thread", id: "nurse" } };
+const good = { app: "talk", title: "お母さん", text: "帰りに牛乳もお願い。ミオも、今日は早く寝てね", day: D.fri2, min: 1065, to: { k: "thread", id: "mom" } }, nurse = { app: "school", title: "山口先生（保健室）", to: { k: "thread", id: "nurse" } };
 const fine = { id: "fine", label: "大丈夫です", text: "大丈夫です。ありがとうございます" };
 
 // ---- 場面 ----
@@ -69,12 +69,13 @@ export const scenes = [
   async g => {
     const { S } = g; g.at("6:00"); g.lock(); let a = await g.alarm("起きる", "6:10　ソウタを起こす", 20, 22);
     if (a !== "stop") { await g.sleep(D.mon, "6:05"); await g.alarm("起きる", "6:10　ソウタを起こす", 10, 34); }
-    await g.sleep(D.mon, "6:10"); await g.alarm("ソウタを起こす", null, 10, 46); g.at("6:12", "6:20"); await g.wait(1);
-    g.offer("mom", [{ id: "pill", label: "お母さん起きてる？薬飲んだ？", text: "お母さん起きてる？薬飲んだ？" }]); g.remind("お母さんの薬", { k: "thread", id: "mom" });
-    await g.until(() => S.done.pill, 20, 72); if (S.done.pill) await g.wait(3); g.shut("mom");
+    await g.sleep(D.mon, "6:10"); await g.alarm("ソウタを起こす", null, 10, 46); await g.wait(1);
     S.memos.todo = { title: "今日やること", items: [["ソウタ朝ごはん", "6:50"], ["体操服", "7:00"], ["連絡帳にサイン", "7:10", true], ["お母さんの朝の薬を出す", "7:25"], ["燃えるゴミ", "7:50"]].map(([text, to, sign]) => ({ text, to, sign })) };
     g.at("6:30", "7:50", .1); g.remind("今日やること", { k: "note", id: "todo" }, "5件");
-    await g.until(() => S.memos.todo.items.every(x => x.done), 20, 110); await g.wait(1.5);
+    await g.until(() => S.memos.todo.items.every(x => x.done), 20, 88); await g.wait(1.5);
+    // 母とのメッセージは、ミオが家の外にいるときだけにする。ここは家を出たところ
+    g.at("7:52", "7:57"); g.offer("mom", [{ id: "pill", label: "お母さん起きてる？薬飲んだ？", text: "お母さん起きてる？薬飲んだ？" }]); g.remind("お母さんに連絡", { k: "thread", id: "mom" });
+    await g.until(() => S.done.pill, 15, 108); await g.wait(4); g.shut("mom");
     g.at("7:58", "8:05"); g.say("mom", S.done.pill ? "ごめん、いま起きた。飲んだよ" : "ごめん、いま起きた。薬、飲んだよ"); g.offer("mom", [{ id: "good", label: "よかった", text: "よかった" }]); await g.until(() => S.done.good, 10, 122); await g.wait(1); g.shut("mom");
     g.at("8:20", "8:30"); await g.talk("class", [[0, "1限の小テスト、範囲どこだっけ", "taku"], [2.5, "教科書の32ページまで", "nana"], [2, "え、小テストなの", "ino"], [1.5, "先週言ってたよ", "nana"]]); await g.wait(4);
     g.at("8:47", "8:49"); g.offer("sato", [{ id: "house", label: "家のことで遅れます", stall: "家のことで" }, { id: "slept", label: "寝坊しました", text: "すみません、寝坊しました。2限から行きます" }]);
@@ -103,9 +104,9 @@ export const scenes = [
   },
   // 3 窓口（2週目の月曜夜〜水曜）
   async g => {
-    const { S } = g; await g.sleep(D.mon2, "21:05", "21:06"); g.offer("mom", [{ id: "look", label: "いいよ、調べてみるね", text: "いいよ、調べてみるね" }]);
+    const { S } = g; await g.sleep(D.mon2, "17:40", "17:43"); g.offer("mom", [{ id: "look", label: "いいよ、帰ったら調べてみるね", text: "いいよ、帰ったら調べてみるね" }]);
     g.say("mom", "市役所から書類が来てた。手続き、お母さん行ける日がなくて"); await g.wait(2.5); g.say("mom", "ごめんね"); await g.until(() => S.done.look, 15, 28); await g.wait(1.5); g.shut("mom");
-    g.at("21:06", "21:09"); S.suggest = "市役所 受付時間"; g.remind("市役所の受付時間を調べる", { k: "web" }); await g.until(() => S.done["page:need"] && S.memos.need?.lines.length > 3, 18, 72); await g.wait(1);
+    await g.sleep(D.mon2, "21:06", "21:09"); S.suggest = "市役所 受付時間"; g.remind("市役所の受付時間を調べる", { k: "web" }); await g.until(() => S.done["page:need"] && S.memos.need?.lines.length > 3, 18, 72); await g.wait(1);
     g.at("21:10", "21:14"); g.offer("sato", [{ id: "proc", label: "母の手続きで", stall: "母の手続きで" }, { id: "early", label: "家の用事で、水曜の6限を早退します", text: "家の用事で、水曜の6限を早退します" }]); g.remind("水曜の早退を先生に連絡", { k: "thread", id: "sato" });
     if (await g.until(() => S.done.early, 18, 98)) await g.talk("sato", [[3.5, "わかりました。気をつけて"]]); await g.wait(2.5); g.shut("sato"); const told = S.done.early; S.suggest = null;
     await g.sleep(D.wed2, "15:05", "15:12"); S.cam = "ticket.svg"; g.remind("番号札を撮っておく", { k: "cam" }); await g.until(() => S.done.shot, 14, 116); await g.wait(1.5);
@@ -134,7 +135,8 @@ export const scenes = [
   },
   // 5 終わり（2週目の金曜 21:10〜22:00）
   async g => {
-    const { S } = g; await g.sleep(D.fri2, "21:10"); g.at("21:10", "22:00", 50 / 170);
+    const { S } = g; await g.sleep(D.fri2, "17:45", "17:47"); g.offer("mom", [{ id: "milk", label: "わかった", text: "わかった" }]); g.say("mom", good.text); await g.until(() => S.done.milk, 9, 14); await g.wait(2); g.shut("mom");
+    await g.sleep(D.fri2, "21:10"); g.at("21:10", "22:00", 50 / 160);
     g.offer("nurse", [{ id: "want", label: "話したい", words: wish }, fine]);
     g.say("nurse", `ミオさん、こんばんは。保健室の山口です。最近ちょっと疲れているように見えたので、連絡しました。朝、遅れてくる日が続いてい${S.marks.silent ? "て、連絡がつかない朝もあった" : "る"}と担任の先生からも聞いています。困っていることがあってもなくても、よかったら話しにきませんか。火曜と木曜の放課後は、保健室にいます。`);
     const sent = () => S.th.nurse.msgs.at(-1).me; await g.until(() => sent() || S.min >= 1320, 1e6, 1e6);
@@ -143,11 +145,11 @@ export const scenes = [
       const now = Math.floor(S.min), t = m => `${Math.floor(m / 60)}:${m % 60}`; g.at(t(now), t(now + 2));
       await g.talk("nurse", [[7, S.done.fine ? "わかりました。気が向いたら、いつでも。火曜と木曜はいます" : "話してくれてありがとう。木曜、待ってます。うまく話せなくても大丈夫です"]]); await g.wait(4.5);
       g.ask("保健室", "6月18日（木）放課後", "追加する", "追加しない"); await g.until(() => S.done.ask, 40, 1e6); if (S.done.ask === "yes") { S.events.push([D.thu3, "15:40", "保健室"]); S.widgets.push(["6月18日（木）放課後", "保健室"]); }
-      await g.wait(1.5); await g.sleep(D.fri2, "22:20", "22:30"); g.say("mom", "ソウタ寝たよ。ミオも早く寝てね"); await g.wait(6);
-      await g.finish(good, { ...nurse, text: S.th.nurse.msgs.at(-1).text });
+      await g.wait(1.5); await g.sleep(D.fri2, "22:20", "22:30");
+      await g.finish({ ...nurse, day: D.fri2, min: S.th.nurse.msgs.at(-1).min, text: S.th.nurse.msgs.at(-1).text }, good);
     } else {
       await g.wait(3); g.shut("nurse"); await g.sleep(D.mon3, "6:00"); await g.wait(1.5); await g.alarm("起きる", "6:10　ソウタを起こす", 30, 1e6);
-      await g.finish({ ...nurse, day: D.fri2, min: 1270, text: "火曜と木曜の放課後は、保健室にいます。" }, { ...good, day: D.mon3 - 1, min: 1301 });
+      await g.finish({ ...nurse, day: D.fri2, min: 1270, text: "火曜と木曜の放課後は、保健室にいます。" }, good);
     }
   }
 ];
