@@ -80,5 +80,6 @@ python3 -m http.server 8000
 - `mio/scenes.js` が物語の文と流れ、`mio/mio.js` が画面の部品、`mio/mio.css` が見た目（土台は `phone/phone.css`）。元のシナリオは `stories/mio/STORY.md`。筋を変えるときは、先にここを直す。
 - 決まった筋を時間どおりに進める作品なので、「代替機」の `story.json` の形は使わず、場面ごとの流れを上から順に書いている。会話のAIは使わない。
 - `g.until(条件, 秒, 上限)` は、条件がそろうか、操作のないまま秒数が過ぎるか、場面の始まりから上限の秒数に達するまで待つ。何もしなくても最後まで進むように、どの待ちにも上限を付ける。
+- 外での出来事は、`trip`（地図の現在地が動いて着く）、`depart` と `arrive`（ほかのことをしながら移動する）、`facedown`（人と話しているあいだの伏せた画面）で見せる。場所は `TOWN`、いまいる場所は `sleep` の4つ目に書く。母とのメッセージは、ミオが家の外にいるときだけにする。
 - 選ぶ言葉は `offer` で出す。`text` は送れる文、`stall` は途中で止まって消える文、`block` は予定が割りこむもの、`words` は言葉の候補に切り替えるもの。
 - 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-mio.cjs talk`、`fine`、`idle` で3つの結末まで通して確かめる（Playwright が要る）。画面の写しは `dist/mio-shots/` に入る。

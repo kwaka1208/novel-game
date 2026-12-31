@@ -11,11 +11,13 @@ const { chromium } = require("playwright");
   const log = []; let scene = -1; const mark = async () => { const s = await p.evaluate(() => JSON.parse(localStorage.getItem("novel:mio:v1"))?.scene); if (s !== scene) { scene = s; log.push(`場面${s + 1} ${t}s`); } };
   const has = q => p.locator(q).count(), tap = async (q, w = 1) => { await p.locator(q).first().click({ timeout: 3000 }); await run(w); };
   const tries = {}, prefer = mode === "fine" ? /大丈夫です$/ : /xx/;
-  let lastState = "", stuck = 0;
+  let lastState = "", lastEta = "", stuck = 0;
   while (t < 1200 && !await has(".aft")) {
     await mark();
     if (mode === "idle") { await run(5); if (t % 25 === 0) await shot("t" + t); if (await has(".lock .l-open") && (await p.locator(".lock .l-open").last().innerText()) === "スマホを置く") { await shot("final"); await tap(".lock .l-open"); } continue; }
     if (await has(".off,.cover")) { await shot("cover"); await run(1); continue; }
+    if (await has(".eta") && !await has(".banner.on,.off,.cover")) { const e = await p.locator(".eta").innerText(); if (e !== lastEta) { lastEta = e; await shot("map"); } }
+    if (await has(".app-queue .queue")) await shot("queue");
     if (await has(".alarm")) { await shot("alarm"); await tap(".stop"); continue; }
     if (await has(".sheet")) { await shot("sheet"); await tap(".sheet .main"); await run(3); continue; }
     if (await has(".lock .l-open") && (await p.locator(".lock .l-open").last().innerText()) === "スマホを置く") { await shot("final"); await tap(".lock .l-open"); continue; }

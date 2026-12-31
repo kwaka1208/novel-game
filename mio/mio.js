@@ -1,5 +1,5 @@
 // 「ミオのスマホ」の電話の画面。物語の文と流れは scenes.js にあり、ここには持たない
-import { PEOPLE, HISTORY, EVENTS, ALARMS, PAGES, FORM, INTRO, AFTER, scenes } from "./scenes.js";
+import { PEOPLE, HISTORY, EVENTS, ALARMS, PAGES, TOWN, FORM, INTRO, AFTER, scenes } from "./scenes.js";
 
 const $ = (s, r = document) => r.querySelector(s), app = $("#app"), BASE = document.body.dataset.story, KEY = "novel:mio:v1", WEEK = "日月火水木金土";
 const el = (tag, props = {}, ...kids) => {
@@ -12,10 +12,12 @@ const el = (tag, props = {}, ...kids) => {
 const btn = (cls, label, onclick, ...kids) => el("button", { type: "button", class: cls, "aria-label": label, onclick }, ...kids);
 const svg = d => { const s = el("span", { class: "ic", "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return s; };
 const I = {
+  pin: "<path d='M12 21q7-7 7-12a7 7 0 0 0-14 0q0 5 7 12z'/><circle cx='12' cy='9' r='2.5'/>", moon: "<path d='M19 14.500A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.500z'/>",
   back: "<path d='M15 5l-7 7 7 7'/>", home: "<circle cx='12' cy='12' r='7'/>", bell: "<path d='M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4'/>", send: "<path d='M12 19V5M6 11l6-6 6 6'/>", search: "<circle cx='11' cy='11' r='6'/><path d='M16 16l4 4'/>",
   close: "<path d='M6 6l12 12M18 6L6 18'/>", check: "<path d='M5 13l4.5 4.500L19 7'/>", clock: "<circle cx='12' cy='12' r='8'/><path d='M12 8v4l3 2'/>", next: "<path d='M9 5l7 7-7 7'/>", heart: "<path d='M12 20Q3 14 4 8.5 5 5 8 5q3 0 4 3 1-3 4-3 3 0 4 3.5 1 5.5-8 11.500z'/>", copy: "<rect x='9' y='9' width='10' height='11' rx='2'/><path d='M15 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2'/>"
 };
 const APPS = {
+  map: ["地図", "#e8efe0", "<path d='M8 28L32 14' stroke='#f0b64a' stroke-width='5'/><path d='M12 8v24M8 18h24' stroke='#fff' stroke-width='3.5'/><path d='M24 10a6 6 0 0 1 6 6q0 4-6 10-6-6-6-10a6 6 0 0 1 6-6z' fill='#d9503f'/><circle cx='24' cy='16' r='2.4' fill='#fff'/>"],
   cal: ["カレンダー", "#fff", "<rect x='9' y='10' width='22' height='21' rx='3' fill='#eef1f3'/><path d='M9 13a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v4H9z' fill='#d8574a'/><g fill='#54636d'><circle cx='15' cy='22' r='1.7'/><circle cx='20' cy='22' r='1.7'/><circle cx='25' cy='22' r='1.7'/><circle cx='15' cy='27' r='1.7'/><circle cx='20' cy='27' r='1.7'/></g>"],
   clock: ["時計", "#26333b", "<circle cx='20' cy='20' r='12' fill='#fff'/><path d='M20 12v8l5 3' stroke='#26333b' stroke-width='2.5' fill='none' stroke-linecap='round'/>"],
   cam: ["カメラ", "#7d8a92", "<path d='M9 15h5l2-4h8l2 4h5v14H9z' fill='#fff'/><circle cx='20' cy='21.5' r='4.5' fill='#7d8a92'/>"],
@@ -30,7 +32,7 @@ const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; 
 const dayName = d => { const x = new Date(Date.UTC(2026, 5, d)); return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${WEEK[x.getUTCDay()]}）`; }; // 日は「6月の何日目か」で持つ
 
 let S, phone, scr, T = 0, last = 0, touched = 0, start = 0, comp = null, waiters = [], sound = true, playing = false, bannerAt = -1e9;
-const fresh = () => ({ scene: 0, day: 1, min: 360, cap: 360, rate: .1, locked: true, nav: [], notes: [], drafts: [], done: {}, marks: {}, widgets: [], events: [...EVENTS], hist: ["オムライス 卵2個 3人分", "上ばき 洗い方 すぐ乾く"], web: { q: "", page: null }, form: {}, meet: {}, cam: null, shots: [],
+const fresh = () => ({ scene: 0, day: 1, min: 360, cap: 360, rate: .1, place: "自宅", trip: null, queue: null, locked: true, nav: [], notes: [], drafts: [], done: {}, marks: {}, widgets: [], events: [...EVENTS], hist: ["オムライス 卵2個 3人分", "上ばき 洗い方 すぐ乾く"], web: { q: "", page: null }, form: {}, meet: {}, cam: null, shots: [],
   memos: { mine: { title: "そのうち", lines: ["ソウタの上ばき 21cm", "牛乳 たまご 食パン", "電気代 25日まで"] } }, th: Object.fromEntries(Object.entries(HISTORY).map(([k, ms]) => [k, { msgs: ms.map(([day, t, who, text]) => ({ day, min: mins(t), me: who === "me", who, text, read: true })), seen: ms.length, choices: [] }])) });
 const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem(k)) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 
@@ -39,6 +41,7 @@ const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage
 setInterval(() => {
   const n = performance.now(), dt = document.hidden || !playing ? 0 : Math.min(n - last, 300); last = n; if (!dt) return; T += dt;
   const was = Math.floor(S.min); S.min = Math.min(S.cap, S.min + dt / 1000 * S.rate); if (Math.floor(S.min) !== was) paintTime();
+  if (here()?.k === "map") paintTrip();
   if (S.alarm && Math.floor(T / 1600) !== Math.floor((T - dt) / 1600)) ring();
   if (T - bannerAt > 7000) $(".banner", phone)?.classList.remove("on");
   for (const w of [...waiters]) { const r = w.test(); if (r !== undefined) { waiters = waiters.filter(x => x !== w); w.done(r); } }
@@ -61,6 +64,7 @@ const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(".sheet,.
 const viewing = id => here()?.k === "thread" && here().id === id && !covered();
 const appOf = id => PEOPLE[id].school ? "school" : "talk";
 function notify(n) {
+  if (n.to && here()?.k === n.to.k && ["map", "queue"].includes(n.to.k) && !covered()) { S.notes = S.notes.filter(x => x.key !== n.key); buzz(20); return render(); }
   S.notes = S.notes.filter(x => !n.key || x.key !== n.key); S.notes.unshift({ day: S.day, min: S.min, ...n }); chime();
   phone.classList.add("buzz"); setTimeout(() => phone.classList.remove("buzz"), 420);
   if (S.locked) paintLock(); else { banner(S.notes[0]); if (!here()) render(); if ($(".notes", phone)) shade(); }
@@ -116,21 +120,30 @@ function render(to) {
 }
 const unread = id => S.th[id].msgs.length - S.th[id].seen, unreadIn = k => k === "draft" ? 0 : Object.keys(PEOPLE).filter(id => S.th[id] && appOf(id) === k).reduce((a, id) => a + unread(id), 0);
 const homeView = () => { const cell = k => { const n = k === "talk" || k === "school" ? unreadIn(k) : 0; return btn("cell", APPS[k][0] + (n ? `、未読${n}件` : ""), () => { S.nav = [{ k }]; render(); }, icon(k), el("span", { class: "nm" }, APPS[k][0]), n ? el("i", { class: "badge" }, String(n)) : null); };
-  return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, ["cal", "clock", "cam", "draft"].map(cell)), el("div", { class: "dock" }, ["talk", "school", "web", "memo"].map(cell))]; };
+  return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, ["cal", "clock", "cam", "map", "draft"].map(cell)), el("div", { class: "dock" }, ["talk", "school", "web", "memo"].map(cell))]; };
 
 // ---- ロック画面と通知 ----
 const noteRow = n => btn("l-note", null, () => { if (S.over) return; S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "clock" }); }, icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text)), el("small", {}, n.day === S.day ? hhmm(n.min) : dayName(n.day).slice(-2, -1) + "曜"));
 function paintLock() {
   $(".lock", phone)?.remove(); const today = S.events.filter(e => e[0] === S.day && mins(e[1]) >= S.min).slice(0, 2);
-  phone.append(el("div", { class: "lock", role: "group", "aria-label": "ロック画面" }, el("div", { class: "l-top" }, el("span", {}, dayName(S.day)), el("b", { class: "js-time" }, hhmm(S.min))),
+  phone.append(el("div", { class: "lock", role: "group", "aria-label": "ロック画面" }, el("div", { class: "l-top" }, el("span", {}, dayName(S.day)), el("b", { class: "js-time" }, hhmm(S.min)), el("span", { class: "place" }, svg(I.pin), el("span", { class: "sr" }, "現在地　"), S.place)),
     today.length || S.widgets.length ? el("div", { class: "wid" }, today.length && !S.over ? el("p", {}, el("small", {}, "このあとの予定"), today.map(e => el("span", {}, `${e[1]}　${e[2]}`))) : null, S.widgets.map(w => el("p", {}, el("small", {}, w[0]), el("span", {}, w[1])))) : null,
     el("div", { class: "l-notes" }, S.notes.map(noteRow)), S.over ? null : btn("l-open", null, () => { S.locked = false; $(".lock", phone).remove(); S.nav = []; render(); }, "ロックを解除")));
 }
 function banner(n) { const b = $(".banner", phone); b.replaceChildren(icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text))); b.onclick = () => { b.classList.remove("on"); S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "clock" }); }; b.classList.add("on"); bannerAt = T; }
 function shade() { closeSheets(); const n = el("div", { class: "sheet top notes", role: "dialog", "aria-label": "通知", onclick: e => e.target === n && n.remove() }, el("div", { class: "panel" }, el("header", {}, el("h2", {}, "通知"), btn("ib", "閉じる", () => n.remove(), svg(I.close))), el("div", { class: "body" }, S.notes.length ? S.notes.map(noteRow) : el("p", { class: "note" }, "通知はありません")))); phone.append(n); }
-async function sleep(day, time, cap = time) {
+async function sleep(day, time, cap = time, place = S.place) {
   comp = null; const n = el("div", { class: "off" }); phone.append(n); $(".banner", phone).classList.remove("on"); closeSheets(); await wait(1.1);
-  S.day = day; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
+  S.day = day; S.place = place; S.trip = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
+}
+// 移動。地図の現在地は、時計の進みに合わせて動く
+function depart(to, path, dep, arr, how) { S.trip = { to, path, dep: mins(dep), arr: mins(arr), how }; at(dep, arr); notify({ key: "trip", app: "map", title: `${to}へ移動中`, text: `到着予定 ${arr}　${how}`, to: { k: "map" } }); }
+function arrive() { const t = S.trip; S.min = S.cap = t.arr; t.done = true; S.place = t.to; paintTime(); notify({ key: "trip", app: "map", title: t.to, text: "到着しました", to: { k: "map" } }); }
+async function trip(to, path, dep, arr, how, secs) { depart(to, path, dep, arr, how); await until(() => here()?.k === "map", 4, 1e6); at(dep, arr, (mins(arr) - mins(dep)) / secs); await wait(secs); arrive(); await wait(2.2); }
+// 人と話しているあいだ。スマホは伏せてあり、時刻だけが進む
+async function facedown(mode, time, secs) {
+  comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, svg(I.moon), `集中モード　${mode}`)); phone.append(n);
+  S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
 }
 async function alarm(title, next, idle, by) {
   S.done.alarm = null; S.alarm = true; ring(); const end = v => () => { S.done.alarm = v; };
@@ -165,8 +178,9 @@ VIEWS.memo = () => [bar("メモ"), scroll("list", Object.entries(S.memos).revers
 VIEWS.note = ({ id }) => {
   const m = S.memos[id];
   if (m.items) return [bar(m.title), scroll("pad paper", m.items.map((x, i) => el("button", { type: "button", class: "todo", role: "checkbox", "aria-checked": String(!!x.done), "data-f": "t" + i, onclick: () => x.done || (x.sign ? sign(x) : tick(x)) }, el("i", {}, x.done ? svg(I.check) : null), x.text)))];
+  const pic = m.img ? el("img", { class: "clip", src: BASE + m.img, alt: m.alt }) : null;
   const rest = m.options?.filter(o => !m.lines.includes(o) && o !== m.now) ?? [];
-  return [bar(m.title), scroll("pad paper", m.lines.map(l => el("p", { class: "ln" }, "・" + l)), m.now ? el("p", { class: "ln" }, "・", el("span", { class: "now" }, m.typed), el("i", { class: "caret" })) : null), rest.length ? el("div", { class: "picks tall" }, rest.map((o, i) => btn("chip", null, () => jot(m, o), o))) : null].filter(Boolean);
+  return [bar(m.title), scroll("pad paper", pic, m.lines.map(l => el("p", { class: "ln" }, "・" + l)), m.now ? el("p", { class: "ln" }, "・", el("span", { class: "now" }, m.typed), el("i", { class: "caret" })) : null), rest.length ? el("div", { class: "picks tall" }, rest.map((o, i) => btn("chip", null, () => jot(m, o), o))) : null].filter(Boolean);
 };
 const tick = x => { x.done = true; S.min = Math.min(S.cap, Math.max(S.min, mins(x.to))); buzz(15); paintTime(); render(); };
 async function jot(m, o) { if (m.now) return; m.now = o; m.typed = ""; render(); for (const ch of o) { await wait(.05); m.typed += ch; const n = $(".now", scr); if (n) n.textContent = m.typed; } m.lines.push(o); m.now = null; render(); }
@@ -179,6 +193,15 @@ VIEWS.cam = () => {
   const go = () => { if (!S.cam) return; S.shots.push(S.cam); S.cam = null; S.done.shot = true; phone.append(el("div", { class: "flash" })); setTimeout(() => $(".flash", phone)?.remove(), 450); render(); };
   return [el("div", { class: "finder" }, S.cam ? el("img", { src: BASE + S.cam, alt: "番号札 42" }) : el("p", {}, S.shots.length ? "撮影しました" : "")), el("div", { class: "shoot" }, S.shots.length ? el("img", { src: BASE + S.shots.at(-1), alt: "撮った写真 番号札 42" }) : el("span"), btn("shutter", "撮影", go), el("span"))];
 };
+const alongside = (path, k) => { const seg = path.slice(1).map((p, i) => [path[i], p, Math.hypot(p[0] - path[i][0], p[1] - path[i][1])]); let d = seg.reduce((a, s) => a + s[2], 0) * k; for (const [a, b, l] of seg) { if (d <= l) return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; d -= l; } return path.at(-1); };
+const whereAmI = () => { const t = S.trip; return t ? alongside(t.path, t.done ? 1 : Math.min(1, Math.max(0, (S.min - t.dep) / (t.arr - t.dep)))) : TOWN[S.place]; };
+const paintTrip = () => $(".me-pin", scr)?.setAttribute("transform", `translate(${whereAmI().join(" ")})`);
+VIEWS.map = () => {
+  const t = S.trip, m = el("div", { class: "town-map" }), goal = t?.to ?? S.place;
+  m.innerHTML = `<svg viewBox="0 0 390 540" preserveAspectRatio="xMidYMid slice" role="img" aria-label="町の地図"><rect width="390" height="540" fill="#edf0e6"/><path d="M-10 330Q60 310 130 325T260 312 400 330V356Q300 336 200 346T-10 352z" fill="#a9cfe0"/><path d="M225 135h70v90h-70zM20 20h140v64H20zM225 420h70v90h-70z" fill="#d3e3c1"/><g stroke="#fff" stroke-width="15" fill="none"><path d="M80 0V540M200 0V540M320 0V540M0 110H390M0 250H390M0 390H390M0 470H390"/></g><path d="M0 60L390 30" stroke="#b9bfc4" stroke-width="7" stroke-dasharray="14 6"/>${t ? `<path d="M${t.path.map(p => p.join(" ")).join("L")}" fill="none" stroke="#3b7ea6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${Object.entries(TOWN).map(([n, [x, y, dy = -17]]) => `<g transform="translate(${x} ${y})"><circle r="8" fill="${n === goal ? "#c4523c" : "#5b6b7c"}" stroke="#fff" stroke-width="3"/><text y="${dy}" text-anchor="middle" font-size="15" font-weight="700" fill="#27333a" stroke="#fff" stroke-width="5" paint-order="stroke">${n}</text></g>`).join("")}<g class="me-pin"><circle class="halo" r="22" fill="#2f7fd0" opacity=".25"/><circle r="10" fill="#2f7fd0" stroke="#fff" stroke-width="4"/></g></svg>`;
+  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`))];
+};
+VIEWS.queue = () => { const q = S.queue; return [bar("順番待ち"), scroll("pad queue", el("p", {}, "さくら野市役所　2階"), el("p", {}, "あなたの番号"), el("strong", {}, "42"), q == null ? el("p", {}, "受付は終わりました") : q ? [el("p", {}, "待ち人数"), el("b", {}, `あと${q}人`)] : el("b", { class: "call" }, "3番窓口へお越しください"), el("p", { class: "tiny" }, q ? "順番が近づくと、通知でお知らせします。" : ""))]; };
 VIEWS.web = () => {
   const w = S.web, pg = PAGES.find(p => p.id === w.page); if (pg) S.done["page:" + pg.id] = true;
   const find = async q => { if (!q.trim()) return; document.activeElement?.blur(); w.q = q.trim(); w.asked = w.q; w.page = null; w.focus = false; S.done.searched = true; if (!S.hist.includes(w.q)) S.hist.unshift(w.q); render(); };
@@ -219,7 +242,7 @@ function after() {
   const seen = [...S.drafts].reverse(), again = () => { store(KEY, null); location.reload(); };
   page(el("div", { class: "aft" }, el("h1", {}, AFTER.title), seen.length ? el("ul", { class: "unsent" }, seen.map(d => el("li", {}, el("b", {}, d.text), el("small", {}, `${dayName(d.day)} ${hhmm(d.min)}　${d.to}`)))) : el("p", {}, AFTER.none), el("h2", {}, AFTER.ask), AFTER.questions.map(q => el("p", { class: "q2" }, q)), el("p", { class: "tiny" }, AFTER.note), btn("ask", null, again, "もう一度、はじめから")));
 }
-const G = { get S() { return S; }, wait, until, at, notify, remind, say, talk, offer, shut, sleep, alarm, open, ask, viewing, render: () => render(), lock: () => { S.locked = true; paintLock(); },
+const G = { get S() { return S; }, wait, until, at, notify, remind, say, talk, offer, shut, sleep, alarm, trip, depart, arrive, facedown, open, ask, viewing, render: () => render(), lock: () => { S.locked = true; paintLock(); },
   finish: async (...keep) => { S.over = true; for (const n of keep.reverse()) { S.notes = S.notes.filter(x => x.to?.id !== n.to.id); S.notes.unshift({ day: S.day, min: S.min, ...n }); } S.locked = true; closeSheets(); paintLock(); await wait(9); const b = btn("l-open", null, () => { S.done.down = true; }, "スマホを置く"); $(".lock", phone).append(b); await hold(() => S.done.down || undefined); store(KEY, S); after(); } };
 async function run() {
   scr = el("section", { class: "screen home", "aria-label": "電話の画面" });
