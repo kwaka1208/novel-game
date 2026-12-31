@@ -1,5 +1,5 @@
 """claude.ai で開く版のファイル一式を組み立てる。使い方: python3 tools/build-claude.py <hikitsugi|daitaiki|mio> 出力先"""
-import shutil, sys
+import re, shutil, sys
 from pathlib import Path
 root, id, out = Path(__file__).resolve().parent.parent, sys.argv[1], Path(sys.argv[2])
 dirs = {"daitaiki": ["phone"], "hikitsugi": [], "mio": ["phone", "mio"]}[id]
@@ -14,6 +14,7 @@ if id == "daitaiki":
     page = page.replace("<title>代替機</title>", """<title>代替機</title>
 <meta name="claude:search" content="ブラウザで遊ぶミステリーのテキストアドベンチャー。スマートフォンの画面の中で、メッセージ、電話、写真、地図、さいふなどのアプリを切り替え、自由な言葉で登場人物とやり取りする。修理店で借りた電話に、前の持ち主あてのメッセージが届く。結末は7通り。インタラクティブノベル、推理ゲーム。">""")
 if id == "mio":
+    page = re.sub(r"<meta http-equiv=\"Content-Security-Policy\"[^>]*>\n|<!--.*?-->\n", "", page)  # claude.ai の側で絞られている
     page = page.replace('src="mio.js"', 'src="mio/mio.js"').replace('href="mio.css"', 'href="mio/mio.css"').replace("<title>ミオのスマホ</title>", """<title>ミオのスマホ</title>
 <meta name="claude:search" content="スマートフォンの画面の中で進む、15分ほどの体験ノベル。高校2年のミオになって、アラームを止め、通知を開き、返事を選んで送る。インタラクティブノベル。">""")
 (out / "index.html").write_text(page)
