@@ -64,6 +64,7 @@ function step(j) {
     const e = story.events.find(x => x.id === j.id); if (!e || !R.open(S, e)) return;
     (e.set ?? []).forEach(flag); speak(e.who, e.say, now(), e.gap);
   } else if (j.do === "say") {
+    if (j.who !== "shop") readAll(j.who);
     (S.msgs[j.who] ??= []).push({ me: false, text: j.text, at: now() }); arrived(j.who, j.text);
   } else if (j.do === "read") { for (const m of S.msgs[j.who] ?? []) if (m.me) m.read = true; if (viewing(j.who)) paintThread(); }
   else if (j.do === "think") think(j.who);
@@ -73,10 +74,13 @@ function pump() {
   const last = R.parseTime(story.deadline) - now0, goal = Math.min(S.ms + Math.max(Date.now() - S.wall, 0), last); S.wall = Date.now();
   for (let n = 0; n < 500 && S.queue.length && S.queue[0].at <= now0 + goal; n++) { const j = S.queue.shift(); S.ms = Math.max(S.ms, j.at - now0); step(j); }
   S.ms = goal; if (goal >= last) return giveBack("shop"); const t = R.hhmm(now()); document.querySelectorAll(".js-time").forEach(n => { if (n.textContent !== t) n.textContent = t; });
-  const v = here(); if (v?.k === "thread") { const on = typing(v.id), n = $(".typing", scr); if (n && n.hidden === on) { n.hidden = !on; if (on && nearEnd()) toEnd(); } }
+  const v = here(); if (v?.k === "thread") { if (typing(v.id) && readAll(v.id)) { readAt = Date.now(); const end = nearEnd(); paintThread(); if (end) toEnd(); } const on = typing(v.id) && Date.now() - readAt > 700, n = $(".typing", scr); if (n && n.hidden === on) { n.hidden = !on; if (on && nearEnd()) toEnd(); } }
   if (++beat % 8 === 0) save();
 }
 let beat = 0;
+// 返事を打ちはじめるときは、先に既読をつける。まだ読んでいないものがあったら true
+let readAt = 0;
+const readAll = id => { const ms = (S.msgs[id] ?? []).filter(m => m.me && !m.read); ms.forEach(m => { m.read = true; }); return ms.length > 0; };
 const typing = id => S.queue.some(j => j.do === "say" && j.who === id && j.at - now() < 4500 && id !== "shop");
 
 function send(who, m) {
@@ -86,7 +90,7 @@ function send(who, m) {
   // 続けて送られたら、最後の一通まで待ってから返す
   S.queue = S.queue.filter(j => !(j.who === who && (j.do === "think" || j.do === "read")));
   const r = R.awake(p, at + rand(p.read)); put({ at: r, do: "read", who }); put({ at: r + rand(p.delay), do: "think", who });
-  save(); if (viewing(who)) { paintThread(); toEnd(); }
+  save(); if (viewing(who)) { $(".typing", scr).hidden = true; paintThread(); toEnd(); }
 }
 // AIに返事を頼む。つながらないときは null を返し、用意された返事に任せる
 async function askAI(prompt) {
@@ -132,6 +136,8 @@ function back() {
   if (S.nav[S.app].length > 1) { S.nav[S.app].pop(); render(true); } else home();
 }
 function home() { keep(); closeAll(); S.app = null; render(); }
+// 操作の一覧などで隠れているあいだに届いた言葉を、隠すものがなくなったときに会話へ足す
+const unhide = new MutationObserver(ms => { if (!phone || !ms.some(m => [...m.removedNodes].some(n => n.matches?.(".sheet,.recents"))) || S.locked || overlay() || here()?.k !== "thread") return; const end = nearEnd(); S.seen[here().id] = now(); paintThread(); if (end) toEnd(); });
 const closeAll = () => phone.querySelectorAll(".sheet,.recents").forEach(n => n.remove());
 
 const bar = (title, ...right) => el("header", { class: "bar" }, S.nav[S.app].length > 1 ? btn("ib", "戻る", back, svg(I.back)) : null, el("h1", {}, title), right);
@@ -446,6 +452,7 @@ function boot() {
   phone = el("div", { class: "phone" }, btn("status", "操作の一覧を開く", control, el("b", { class: "js-time" }, R.hhmm(now())), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"), svg("<rect x='2' y='8' width='17' height='9' rx='2.5'/><path d='M22 11v3'/><path d='M5 12.500h8' stroke-width='4'/>"))), scr,
     el("nav", { class: "keysbar", "aria-label": "電話の操作" }, btn("", "戻る", back, svg(I.back)), btn("", "ホーム", () => { if (!S.locked) home(); }, svg(I.home)), btn("", "使っていたアプリ", recents, svg(I.recent))),
     btn("banner", null, null), el("div", { class: "toast", role: "status" }));
+  unhide.disconnect(); unhide.observe(phone, { childList: true });
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); render(); if (S.locked) lockView(); fit(); pump();
 }
 // パソコンでは、机に置いた1台として見せる。画面が低いときは、全体を縮める

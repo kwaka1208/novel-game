@@ -33,7 +33,7 @@ export const FORM = [
 
 // from は、その日になるまで検索に出ない、という印
 export const PAGES = [
-  { id: "news", from: 5, match: "ニュース|つつじ台|だまし|詐欺|320|三宅", look: "town", site: "みどり野新聞", url: "みどり野新聞 › 地域", title: "78歳女性、320万円だまし取られる　つつじ台", desc: "4日午後、自宅を訪れた若い人に現金を手渡した。", body: ["みどり野市つつじ台に住む78歳の女性が4日午後、自宅を訪れた若い人に、現金320万円入りの封筒を渡した。女性は「息子の会社のお金がなくなった」という電話を受けていた。", "5日朝、息子と電話で話して、うその話だったとわかった。", "女性は「寒い中を来てくれて、ていねいな人だった。お茶をすすめたけれど、飲まずに帰ってしまった」と話している。", "警察は、訪れた人の行方を調べている。"] },
+  { id: "news", from: 5, match: "ニュース|つつじ台|だまし|詐欺|320|三宅", look: "town", site: "みどり野新聞", url: "みどり野新聞 › 地域", title: "78歳女性、320万円だまし取られる　つつじ台", desc: "4日午後、自宅を訪れた若い人に現金を手渡した。", body: ["みどり野市つつじ台に住む78歳の女性が4日午後、自宅を訪れた若い人に、現金320万円入りの封筒を渡した。女性は「息子の会社のお金がなくなった」という電話を受けていた。", "5日朝、息子と電話で話して、うその話だったとわかった。", "女性は「寒い中を来てくれて、ていねいな人だった。お茶をすすめたけれど、飲まずに帰ってしまった」と話している。", "警察は、訪れた人の行方を調べている。思い当たることのある人は、#9110 へ電話してほしいと話している。"] },
   { id: "help", match: "警察|9110|相談|やめたい|やめられ|脅|おど|逃げ|こわい|怖い|闇バイト|犯罪|詐欺|捕ま|逮捕", look: "town", site: "みどり野市 くらしの相談", url: "みどり野市 › 仕事のトラブル › やめられないとき", title: "身分証を送ったあとでも、引き返せます", desc: "あなたと家族を守る相談先。", body: ["おかしいと思った仕事は、途中でやめてかまいません。家や家族のことでおどされたときは、ひとりで相手に返事をせず、先に警察へ話してください。", ["いま危ないときは 110", "迷っているときは #9110", "話す順番は、ばらばらで大丈夫"], "もう荷物を運んでしまった人の相談も、受けています。", { call: "police", text: "#9110 に電話する" }] },
   { id: "self", match: "死|消えたい", care: "これはゲームの中の検索です。もし、いまつらいのがあなた自身なら、身近な人や、お住まいの地域の相談窓口に、そのことを話してみてください。" },
   { id: "job", match: "荷物|受け取|届け|運ぶ|3万|高すぎ|なぜ高|なんで高|会社の名前|契約書|消える|高額|単発|日払い|怪しい|あやしい|身分証|登録|カタライ|キノシタ", look: "town", site: "みどり野市 くらしの相談", url: "みどり野市 › 仕事のトラブル", title: "その仕事、雇い主の名前を言えますか", desc: "引き受ける前に、確かめてほしいこと。", body: ["次のうち、答えられないものがあれば、引き受ける前にご相談ください。", ["会社の名前と住所", "荷物の中身と、届け先の名前", "その金額になる理由"], "知り合いの紹介でも同じです。紹介した人も、知らないことがあります。", "途中でやめてかまいません。身分証を送ったあとでも、相談できます。電話は #9110 です。"] },
@@ -78,12 +78,12 @@ export const scenes = {
     }
     await g.talk("taku", [[3, "助かる。まじで"], [3, "担当のキノシタさんって人に、連絡先伝えとく"], [3, "いい人だから。言われたとおりやれば大丈夫"]]);
     // 何か言いかけて、やめる
-    await g.wait(5); S.th.taku.typing = true; g.render(); await g.wait(6); S.th.taku.typing = false; g.render(); await g.wait(4); await g.talk("taku", [[3, "いや、なんでもない。ありがとな"]]); await g.wait(5); g.shut("taku"); await m0(g, m);
+    await g.wait(5); await g.hesitate("taku", 6); await g.wait(4); await g.talk("taku", [[3, "いや、なんでもない。ありがとな"]]); await g.wait(5); g.shut("taku"); await m0(g, m);
     return "hello";
   },
   // 火曜の午後。キノシタ
   hello: async g => {
-    const { S } = g; seen(S, "start"); await g.sleep(2, "15:10", "15:18"); const k = (...l) => g.talk("kino", l);
+    const { S } = g; seen(S, "start"); g.think("午後の授業のあと、知らない人から連絡がきた。先輩が言っていた、担当の人らしい。"); await g.sleep(2, "15:10", "15:18"); const k = (...l) => g.talk("kino", l);
     await k([0, "はじめまして。拓海さんからご紹介いただいた、キノシタと申します。"], [3.5, "急なお願いを受けてくださって、ありがとうございます。とても助かります。"], [4, "学校の時間を、先にうかがってもいいですか。授業と重ならないようにします。"]);
     await g.reply("kino", [c("time1", "平日は4時まで授業です"), c("time2", "課題があるので、夕方からだと助かります")], 50, [() => g.say("kino", "授業中でしたら、あとで大丈夫です。")]);
     await k([4, "わかりました。必ず夕方以降にします。学業優先で大丈夫です。"], [4, "何を学ばれているんですか？"]);
@@ -103,11 +103,11 @@ export const scenes = {
   },
   // 火曜の夕方。写真1枚の仕事
   photo: async g => {
-    const { S } = g; await g.sleep(2, "16:12", "16:12", "専門学校"); await g.trip("駅前", WAY.shop, "16:12", "16:31", "徒歩と電車", 7); g.at("16:33", "16:40");
+    const { S } = g; g.think("授業が終わった。帰り道に駅前へ寄れば、まめ福の写真を撮れる。"); await g.sleep(2, "16:12", "16:20", "専門学校"); await move(g, [c("gotea", "", { label: "駅前へ寄る" })]); await g.trip("駅前", WAY.shop, "16:12", "16:31", "徒歩と電車", 7); g.at("16:33", "16:40");
     S.cam = TEA; g.notify({ app: "cam", title: "まめ福の前", text: "7人並んでいる", to: { k: "cam" } }); await g.need(() => S.done.shot, 20, [() => g.notify({ app: "cam", title: "まめ福の前", text: "カメラをひらく", to: { k: "cam" } })]);
     await g.wait(1.5); g.at("16:36", "16:42"); const pics = [{ id: "sendpic", label: "撮った写真を送る", text: "写真を1枚", ...TEA }]; g.notify({ app: "talk", title: "キノシタ", text: "撮った写真を送る", to: { k: "thread", id: "kino" } });
     await g.reply("kino", pics); await g.talk("kino", [[5, "きれいに撮れていますね。助かります。"], [4, "お支払いは「さいふ」にお送りします。受け取り用の番号を、教えていただけますか。"]]); await g.reply("kino", [c("payid", "受け取り番号は 4471-0920 です")]); await g.talk("kino", [[4, "ありがとうございます。今日はこれで終わりです。寒いので、あたたかくして帰ってください。"]]); await g.wait(7); g.shut("kino");
-    await g.sleep(2, "19:42", "19:50", "自宅"); S.money.push([2, "キノシタ", 5000]); g.notify({ app: "pay", title: "5,000円を受け取りました", text: "キノシタ", to: { k: "pay" } }); await g.until(() => g.viewing("taku") || S.nav.at(-1)?.k === "pay", 12); await g.wait(5);
+    g.think("部屋に帰ってきた。今日のお礼は、いつ届くのだろう。"); await g.sleep(2, "19:42", "19:50", "自宅"); S.money.push([2, "キノシタ", 5000]); g.notify({ app: "pay", title: "5,000円を受け取りました", text: "キノシタ", to: { k: "pay" } }); await g.until(() => g.viewing("taku") || S.nav.at(-1)?.k === "pay", 12); await g.wait(5);
     // 先輩に礼を言っても、既読はつかない
     g.offer("taku", [c("thanks", "先輩、もう入金ありました。ありがとうございます")]); g.at("19:58", "20:10"); g.say("mom", "おかず届いた？　ちゃんと食べてる？");
     const a = await g.reply("mom", [c("ate", "食べたよ"), c("yet", "これから。今日ちょっと外にいた")]); await g.talk("mom", [[5, a === "ate" ? "えらい" : "寒かったでしょう。あったかいもの食べてね"]]); await g.until(() => S.done.thanks, 14); await g.wait(4); g.shut("mom"); g.shut("taku");
@@ -115,8 +115,8 @@ export const scenes = {
   },
   // 水曜。登録
   regist: async g => {
-    const { S } = g; seen(S, "card"); await g.sleep(3, "12:21", "12:30", "専門学校"); const say = (id, ...l) => g.talk(id, l);
-    await say("kino", [0, "昨日はありがとうございました。とても評判がよかったです。"], [4, "明日の荷物をお願いする前に、ご登録をお願いしています。"], [4, "個人情報を扱うので、業務用のアプリに移ってもらえますか。", "kino", { link: { to: "app", text: "カタライを追加" } }]);
+    const { S } = g; seen(S, "card"); g.think("昼休み。昨日は写真1枚で、ほんとうに5,000円が入った。"); await g.sleep(3, "12:21", "12:30", "専門学校"); const say = (id, ...l) => g.talk(id, l);
+    await say("kino", [0, "昨日はありがとうございました。写真、とても助かりました。"], [4, "明日の荷物をお願いする前に、ご登録をお願いしています。"], [4, "個人情報を扱うので、業務用のアプリに移ってもらえますか。", "kino", { link: { to: "app", text: "カタライを追加" } }]);
     const quit = c("quit1", "やっぱり、やめておきます"), q1 = [q("plain", "このままのメッセージじゃ、だめですか？", ["ハルさんの情報を守るためなんです。皆さんにお願いしています。"]), q("a_gone", "どうして、メッセージが24時間で消えるんですか？", ["お客さまの情報を、残さないためです。", "ハルさんのことも残らないので、安心してください。"], q("a_rec", "昨日は、記録が残るほうが安心って言ってましたよね？", [[9, "言葉が足りませんでした。個人情報のある方だけ、移っていただいています。"]]))]; let moved = false, held = false;
     while (!moved) {
       if (!S.log.some(l => l.id === "k_meet")) for (const x of q1) delete x.next;
@@ -147,16 +147,16 @@ export const scenes = {
       else if (!warned && g.now() - quiet > 45000) { warned = true; g.waver("form"); await say("kino2", [3, "無理しなくて大丈夫ですよ。"], [5, "ただ、今日の18時で明日の担当を決めるので、間に合わないときは、ほかの方にお願いすることになります。"]); }
       await g.wait(.3);
     }
-    if (out) { leave(S, "mom"); S.flags.paid = true; await g.sleep(3, "18:20", "18:30", "自宅"); g.say("kino2", "18時になりましたので、締め切らせていただきました。"); await g.wait(6); g.say("mom", S.form.sent || S.form.addr ? "さっき書きかけた住所、送ってないんだよね。ならよかった" : "電話、出てくれてありがとう。学費は明日振り込むね"); await g.wait(9); return "calm"; }
+    if (out) { leave(S, "mom"); S.flags.paid = true; g.think("お母さんと電話で話した。学費は出してもらうことにして、仕事は断ることにした。"); await g.sleep(3, "18:20", "18:30", "自宅"); g.say("kino2", "18時になりましたので、締め切らせていただきました。"); await g.wait(6); g.say("mom", S.form.sent || S.form.addr ? "さっき書きかけた住所、送ってないんだよね。ならよかった" : "電話、出てくれてありがとう。学費は明日振り込むね"); await g.wait(9); return "calm"; }
     g.shut("kino2"); await g.wait(3); await say("kino2", [0, "ご登録、確認しました。ありがとうございます。"], [4, "写真、いい表情ですね。"], [4, "明日は15時に、中央駅の改札でお願いします。きちんとした服はお持ちですか？"]);
     const suit = await ask(g, "kino2", [q("w_suit", "荷物を運ぶのに、スーツなんですか？", ["お客さまにお会いするので、身だしなみとしてお願いしています。"])], [c("suit", "入学式のスーツがあります"), c("nosuit", "スーツは持っていないです")]); await say("kino2", [4, suit === "suit" ? "十分です。くわしい場所は、明日お送りしますね。" : "黒っぽい上着で大丈夫です。くわしい場所は、明日お送りしますね。"]); S.events.push([4, "15:00", "中央駅 改札"]); g.notify({ app: "cal", title: "予定を追加しました", text: "2月4日（木）15:00　中央駅 改札", to: { k: "cal" } });
     await g.wait(6); g.shut("kino2"); if (talking) await talking;
-    if (out) { leave(S, "mom"); S.flags.mom = S.flags.paid = true; await g.sleep(3, "18:20", "18:30", "自宅"); g.say("mom", "学生証も住所も、送っちゃったんだね"); await g.wait(3); g.say("mom", "大丈夫。明日の朝、いっしょに相談に行こう。休みとったから"); await g.wait(9); return "station"; }
+    if (out) { leave(S, "mom"); S.flags.mom = S.flags.paid = true; g.think("お母さんと電話で、ぜんぶ話した。明日の仕事には、行かないことにした。"); await g.sleep(3, "18:20", "18:30", "自宅"); g.say("mom", "学生証も住所も、送っちゃったんだね"); await g.wait(3); g.say("mom", "大丈夫。明日の朝、いっしょに相談に行こう。休みとったから"); await g.wait(9); return "station"; }
     return "night";
   },
   // 水曜の夜。明日の前に
   night: async g => {
-    const { S } = g; seen(S, "night"); await g.sleep(3, "21:48", "21:58", "自宅"); await g.wait(3); await g.talk("mina", [[0, "バイト見つかった？"]]);
+    const { S } = g; seen(S, "night"); g.think("夜。明日は、はじめての荷物の仕事。"); await g.sleep(3, "21:48", "21:58", "自宅"); await g.wait(3); await g.talk("mina", [[0, "バイト見つかった？"]]);
     await g.reply("mina", [c("m_3", "見つかった。荷物を届けるだけで、1回3万円"), c("m_one", "先輩の代わりに、1回だけやる。3万円だって")]);
     await g.talk("mina", [[5, "え、高くない？"], [4, "わたしのコンビニ、8時間で8,640円だよ"], [4, "なんでそんなにくれるの"]]);
     if (await g.reply("mina", [c("m_rush", "急ぎだから、高いんだって"), c("m_odd", "わたしも、そこがわからない")]) === "m_rush") await g.talk("mina", [[5, "急ぎだと、3日ぶんになるの？"], [4, "なんていう会社？"]]); else await g.talk("mina", [[5, "だよね"], [4, "なんていう会社？"]]);
@@ -167,75 +167,103 @@ export const scenes = {
     await g.talk("kino2", [[4, "おやすみなさい。"]]); await g.wait(6); g.shut("kino2"); return "thu";
   },
   // 早く降りたときの、水曜の夜
-  quiet: async g => { await g.sleep(3, "19:58", "20:10", "自宅"); g.say("mom", "寒いね。灯油ある？"); await g.reply("mom", [c("oil2", "あるよ")]); await g.talk("mom", [[4, "よかった。おやすみ"]]); await g.wait(8); return "calm"; },
+  quiet: async g => { g.think(g.S.th.kino.msgs.length ? "断ってから、キノシタさんの連絡は来ていない。" : "火曜に断ってから、先輩の連絡は来ていない。"); await g.sleep(3, "19:58", "20:10", "自宅"); const { S } = g, did = id => S.log.some(l => l.id === id);
+    // 昼に母と話したことの続きにする。同じことは聞かない
+    if (did("tell") && !did("hide")) {
+      if (!did("tell2")) { g.say("mom", "お昼の、学費のこと。いくら足りないの？"); await g.reply("mom", [c("tell2", S.flags.fee ? "あと58,000円。学校には、待ってもらってる" : "金曜までに、あと58,000円", { weak: null })]); await g.talk("mom", [[6, "早く言ってよ"], [4, "明日、振り込むね。返すのは、いつでもいいから"]]); }
+      else g.say("mom", "学費、明日振り込むね。返すのは、いつでもいいから");
+      S.flags.paid = true; await g.reply("mom", [c("paythx", "ありがとう。バイト見つけて、返すね")]); await g.talk("mom", [[4, "ゆっくりでいいよ。おやすみ"]]);
+    } else if (did("oil") || did("hide")) { g.say("mom", "今日も寒かったね。夕飯、食べた？"); await g.reply("mom", [c("oil2", "食べたよ")]); await g.talk("mom", [[4, "よかった。おやすみ"]]); }
+    else { g.say("mom", "寒いね。灯油ある？"); await g.reply("mom", [c("oil2", "あるよ")]); await g.talk("mom", [[4, "よかった。おやすみ"]]); }
+    await g.wait(8); return "calm"; },
   // 何も起きない、そのあとの日々
   calm: async g => {
-    const { S } = g; await g.sleep(5, "12:16", "12:24", "専門学校"); g.say("school", S.flags.paid ? "後期学費（分割2回目）のお支払いを確認しました\nありがとうございました" : "お支払い日の変更を承りました\n新しい期限　3月5日（金）"); await g.wait(6);
+    const { S } = g; g.think("金曜の昼休み。学校は、いつもどおり。"); await g.sleep(5, "12:16", "12:24", "専門学校"); g.say("school", S.flags.paid ? "後期学費（分割2回目）のお支払いを確認しました\nありがとうございました" : "お支払い日の変更を承りました\n新しい期限　3月5日（金）"); await g.wait(6);
     await g.talk("mina", [[0, "駅前のうどん屋、ホール募集してる"], [3, "まかないつき。まるよし食堂のうどん好きだったでしょ"]]); await g.reply("mina", [c("udon", "電話してみる"), c("udon2", "気になってた。見てみる")]); await g.talk("mina", [[4, "受かったら食べにいく"]]); await g.wait(6);
-    await g.sleep(6, "20:50", "20:58", "自宅"); await g.wait(2); g.say("mom", "いま休憩。寒いね。灯油ある？"); await g.reply("mom", [c("oil9", "灯油、まだあるよ")]); await g.talk("mom", [[5, "よかった。おやすみ"]]); await g.wait(9); S.end = "quiet"; return null;
+    g.think("土曜の夜。部屋で、課題の続きをしている。"); await g.sleep(6, "20:50", "20:58", "自宅"); await g.wait(2); g.say("mom", "いま休憩。寒いね。灯油ある？"); await g.reply("mom", [c("oil9", "灯油、まだあるよ")]); await g.talk("mom", [[5, "よかった。おやすみ"]]); await g.wait(9); S.end = "quiet"; return null;
   },
 
   // 木曜。行き先の変わる仕事
   thu: async g => {
-    const { S } = g, k = (...l) => g.talk("kino2", l); seen(S, "door"); await g.sleep(4, "13:31", "13:38", "自宅");
+    const { S } = g, k = (...l) => g.talk("kino2", l); seen(S, "door"); g.think("午後の授業は休むことにした。15時に中央駅で、キノシタさんの荷物を受け取る。"); await g.sleep(4, "13:31", "13:38", "自宅");
     await k([0, "こんにちは。今日はよろしくお願いします。"], [4, "授業の時間に重なってしまって、申し訳ありません。先方のご都合で、どうしても15時になりました。"]);
     await g.reply("kino2", [c("ready", "準備できました"), c("skip", "午後の授業、休みました")]); await k([4, "ありがとうございます。ハルさんにお願いしてよかったです。"]);
-    await g.wait(3); g.shut("kino2"); g.say("mina", "午後いないの？　3万円のやつ、今日だっけ"); if (await g.reply("mina", [c("errand", "うん。プリントお願い"), c("job", "うん。会社の名前は、まだわからない")]) === "errand") await g.talk("mina", [[4, "りょ。とっとく"], [3, "会社の名前、わかった？"]]); else await g.talk("mina", [[5, "まだなんだ"]]); await g.talk("mina", [[5, "へんだと思ったら、帰ってきなよ。お金はまた考えよ"]]); await g.wait(5); g.shut("mina");
+    await g.wait(3); g.shut("kino2"); g.say("mina", "午後いないの？　3万円のやつ、今日だっけ"); if (await g.reply("mina", [c("errand", "うん。プリントお願い"), c("job", "うん。会社の名前は、まだわからない")]) === "errand") await g.talk("mina", [[4, "りょ。とっとく"], [3, "会社の名前、わかった？"]]); else await g.talk("mina", [[5, "まだなんだ"]]); await g.talk("mina", [[5, "へんだと思ったら、帰ってきなよ。お金はまた考えよ"], [5, "うちの店の裏に貼ってあった。あやしいバイトの相談は、警察の #9110 だって"]]); await g.wait(5); g.shut("mina");
+    if (await move(g, [c("gocity", "", { label: "中央駅へ向かう" }), c("leave0", "", { label: "行くのをやめる" })]) === "leave0") { leave(S, "door"); S.flags.stay = true; return "station"; }
     g.depart("中央駅", WAY.out, "14:10", "14:55", "電車"); await g.until(() => g.seeing("map"), 5); g.at("14:10", "14:36", 4); await g.wait(7);
     await k([0, "予定が変わりました。行き先は「つつじ台」になります。"], [3.5, "駅からは歩いて10分ほどです。"]);
-    await ask(g, "kino2", [q("where", "会社じゃないんですか？", ["お客さまのご自宅です。足の悪い方なので、こちらからうかがっています。"]), q("t_why", "どうして、急に変わったんですか？", ["先方のご都合です。よくあることなので、ご安心ください。"]), q("t_take", "届けるんじゃなくて、受け取るんですか？", ["はい。先に受け取って、それを届けていただきます。"])], [c("ok1", "わかりました")]); await g.wait(4); g.shut("kino2");
+    if (await ask(g, "kino2", [q("where", "会社じゃないんですか？", ["お客さまのご自宅です。足の悪い方なので、こちらからうかがっています。"]), q("t_why", "どうして、急に変わったんですか？", ["先方のご都合です。よくあることなので、ご安心ください。"]), q("t_take", "届けるんじゃなくて、受け取るんですか？", ["はい。先に受け取って、それを届けていただきます。"])], [c("ok1", "わかりました"), c("t_back", "聞いていた話と違うので、帰ります")]) === "t_back") { await k([8, "先方が、お待ちなのですが。"]); leave(S, "door"); S.flags.turned = true; await g.wait(4); g.shut("kino2"); return "station"; } await g.wait(4); g.shut("kino2");
     await g.trip("つつじ台", WAY.turn, "14:36", "15:04", "電車と徒歩", 7); g.at("15:05", "15:14");
     await k([0, "着きましたね。「三宅」という表札のお宅です。"], [4, "書類を受け取るだけです。「会社の者です」と言ってください。"]);
     await ask(g, "kino2", [q("which", "会社の名前は、なんて言えばいいですか？", ["「会社の者です」だけで、伝わります。"]), q("d_lie", "わたし、会社の人じゃないですけど、いいんですか？", ["お仕事をお願いしているので、同じことです。"]), q("d_high", "書類を受け取るだけで、3万円なんですか？", ["それだけ、大切な書類ということです。"]), q("d_call", "この家の人に、先に電話で確かめてもいいですか？", [[7, "お電話はしないでください。"], [3, "こちらから、連絡してありますので。"]])], [c("ok2", "……はい")]);
     await g.reply("kino2", [c("noname", "わたし、会社の名前を聞いてないです")]); await k([7, "あとでご説明しますね。"], [4, "先方がお待ちです。"]); await g.wait(3); S.line = true;
-    g.act([c("ring", "", { label: "インターホンを押す" }), c("leave", "", { label: "帰る" })]);
+    g.act([c("ring", "", { label: "インターホンを押す" }), c("leave", "", { label: "帰る" }), DIAL]);
     const d = await g.race(["ring", "leave", ...TEL], 40, [() => { g.waver("door"); g.say("kino2", "無理しなくて大丈夫ですよ。"); }, () => g.say("kino2", "ただ、もうハルさんの名前で、お約束しています。"), () => remindAct(g)]);
     g.act([]); g.shut("kino2"); S.line = false;
     if (d !== "ring") { leave(S, "door"); S.flags.called = d === "leave" ? null : d; if (d !== "leave") { await phoned(g, d, "door"); } return "station"; }
-    await g.facedown("三宅さんの家　玄関", "15:31", 9); S.flags.went = true;
+    g.think("「会社の者です」と言った。三宅さんは、お茶をすすめてくれた。断って、封筒だけを受け取った。"); await g.facedown("三宅さんの家　玄関", "15:31", 9); S.flags.went = true;
     S.shots.push({ img: "pouch.svg", alt: "電車の席で撮った、小さなぽち袋。「お茶代」とある。添えられた便せんには「寒い中、ご苦労さまです。お茶代にしてください。息子をよろしくお願いします。三宅」。" });
     return "tea";
   },
   // 木曜の帰り。お茶代
   tea: async g => {
     const { S } = g, k = (...l) => g.talk("kino2", l); await g.wait(1); g.at("15:33", "15:38"); await k([0, "ありがとうございました。封筒は開けずに、中央駅で待っている者に渡してください。"]); await ask(g, "kino2", [q("h_who", "渡す人の、お名前は？", ["行けば、わかります。"]), q("h_open", "中身を、確かめなくていいんですか？", ["開けないでください。"]), q("h_self", "どうして、その人が自分で取りに来ないんですか？", [[8, "役割を、分けているんです。"]])], [c("h_ok", "わかりました")]); await g.wait(3); g.shut("kino2");
-    await g.trip("中央駅", WAY.hand, "15:40", "15:58", "徒歩と電車", 6); await g.facedown("中央駅　改札の前", "16:04", 5);
+    
+    // 封筒は、まだ手もとにある。渡しに行く前と、渡す前に、止まれる
+    S.line = true; let d = await move(g, [c("gohand", "", { label: "中央駅へ、渡しに行く" }), DIAL]); if (TEL.includes(d)) { S.flags.by = d; return "told"; } S.line = false;
+    await g.trip("中央駅", WAY.hand, "15:40", "15:58", "徒歩と電車", 6); S.line = true; d = await move(g, [c("hand", "", { label: "待っている人に、封筒を渡す" }), DIAL]); if (TEL.includes(d)) { S.flags.by = d; return "told"; } S.line = false;
+    g.think("その人は名前も言わず、封筒を持って改札に入っていった。"); await g.facedown("中央駅　改札の前", "16:04", 7);
     g.depart("自宅", WAY.back, "16:10", "16:55", "電車"); await g.wait(4); g.notify({ app: "pics", title: "写真", text: "今日の写真が1枚あります", to: { k: "pics" } }); await g.need(() => g.seeing("pics"), 25, [() => g.notify({ key: "pouch", app: "pics", title: "写真", text: "封筒といっしょに、もらったもの", to: { k: "pics" } })]); await g.wait(9); g.at("16:22", "16:55", .25);
     await k([0, "おつかれさまでした。無事に受け取ったと、連絡がありました。"], [4, "どんな方でしたか？"]);
     const kind = c("kind", "優しい人でした。1人で暮らしてるみたいで、お茶まですすめてくれて");
     if (await g.reply("kino2", [kind, c("plain2", "ふつうの人でした")]) === "plain2") { await k([5, "緊張しましたよね。お家には、ほかにどなたかいらっしゃいましたか？"]); if (await g.reply("kino2", [kind, c("nosay", "そういうことは、言いたくないです")]) === "kind") S.flags.alone = true; else await k([6, "すみません。今のは、忘れてください。"]); } else S.flags.alone = true;
     if (S.flags.alone) await k([7, "そうでしたか。"], [4, "教えてくださって、ありがとうございます。"]);
     await ask(g, "kino2", [q("t_son", "「息子をよろしく」と手紙にありました。だれのことですか？", [[9, "ごあいさつのようなものだと思います。"], [4, "お手紙は、捨ててしまって大丈夫です。"]]), q("t_tea", "お茶代の千円、もらってよかったんですか？", ["お気持ちですから、受け取ってください。"]), q("t_firm", "会社の名前、教えてくれるはずでしたよね？", [[6, "そうでしたね。あらためて、書面でお送りします。"]])], [c("t_ok", "はい")]);
-    if (await g.reply("kino2", [c("pay1", "3万円は、いつもらえますか？"), c("care", "キノシタさんも、寒いので気をつけてください")]) === "care") { S.th.kino2.typing = true; g.render(); await g.wait(6); S.th.kino2.typing = false; g.render(); await k([5, "ありがとうございます。"], [3, "そんなこと、久しぶりに言われました。"], [6, "お支払いは、明日の予定です。"]); } else await k([5, "いま、振り込みの確認中です。明日には届くと思います。"]);
+    if (await g.reply("kino2", [c("pay1", "3万円は、いつもらえますか？"), c("care", "キノシタさんも、寒いので気をつけてください")]) === "care") { await g.hesitate("kino2", 6); await k([5, "ありがとうございます。"], [3, "そんなこと、久しぶりに言われました。"], [6, "お支払いは、明日の予定です。"]); } else await k([5, "いま、振り込みの確認中です。明日には届くと思います。"]);
     await ask(g, "kino2", [q("pay_late", "写真のときは、その日に届きましたよね？", ["金額が大きいので、少しお時間をいただいています。"])], [c("pay_ok", "わかりました")]);
     await g.wait(5); g.shut("kino2"); g.arrive(); await g.wait(4); return "thunight";
   },
+  // 木曜の夜。ミナトに話して、封筒の中身に思い当たる。ここから先は、だれかに話せる
   thunight: async g => {
-    const { S } = g; await g.sleep(4, "21:38", "21:50", "自宅"); S.line = true; g.offer("taku", [c("ask8", "先輩、今日の仕事って、何だったんですか？")]); await g.wait(2); g.say("mom", "今日は冷えたね。ちゃんとあったまった？");
-    const cs = [c("warm", "うん。お茶をもらった"), c("tellthu", "学費のことなんだけど")];
-    g.offer("mom", cs); S.th.mom.from = g.now(); const r = await g.race(["warm", "tellthu", ...TEL], 50, [() => g.say("mom", "もう寝たかな。おやすみ")]);
-    if (r !== "warm") { S.flags.by = r === "tellthu" ? "mom" : r; return "told"; }
-    await g.talk("mom", [[5, "いい人がいるね"], [3, "おやすみ"]]); const late = await g.until(() => TEL.some(x => S.done[x]), 15); g.shut("mom"); if (late) { S.flags.by = TEL.find(x => S.done[x]); return "told"; } g.shut("taku"); return "fri";
+    const { S } = g, m = (...l) => g.talk("mina", l); g.think("課題を広げても、手が進まない。あの家のことばかり考えている。"); await g.sleep(4, "21:38", "21:50", "自宅"); g.offer("taku", [c("ask8", "先輩、今日の仕事って、何だったんですか？")]); await g.wait(2);
+    await m([0, "今日、どうだった？"], [3, "会社の名前、わかった？"]); await g.reply("mina", [c("n_env1", "教えてもらえなかった。知らないおばあさんの家で、封筒を受け取った"), c("n_env2", "すぐ終わったよ。おばあさんの家で、封筒を受け取っただけ")]);
+    await m([7, "封筒？"], [4, "うちのばあちゃんのとこに、前、へんな電話がきたの"], [5, "会社の人が取りに行くから、お金を渡して、って"]);
+    if (await g.reply("mina", [c("n_son", "もらった手紙に「息子をよろしく」って書いてあった"), c("n_open", "中は見てない。開けるなって言われた")]) === "n_son") await m([8, "その人、息子さんのためのお金だと思って、渡したんじゃない？"]); else await m([8, "開けるなって、へんだよ"]);
+    await m([6, "ハル、それ、まずいかも"], [5, "まだ止められるかもしれない。だれかに話そう。わたしもいるから"]); S.line = true;
+    const wait = c("n_wait", "明日、3万円をもらってから考える"), help = c("help:thu", "いっしょに、警察に電話してほしい"), first = ["help:thu", "n_mom", "n_tel", "n_wait"];
+    g.offer("mina", [help, c("n_mom", "お母さんに話してみる"), c("n_tel", "自分で、警察に電話する"), wait]); S.th.mina.from = g.now();
+    let r = await g.race([...first, ...TEL], 50, [() => g.say("mina", "ゆっくりでいいよ。起きてるから")]);
+    if (r === "n_tel") { await m([5, "うん。#9110 は、夜は終わってるみたい。110でいいと思う"]); g.offer("mina", [help, wait]); S.th.mina.from = g.now(); const tel = () => g.notify({ key: "tel", app: "phone", title: "電話", text: "夜の相談は 110", to: { k: "phone" } }); tel(); r = await g.race(["help:thu", "n_wait", ...TEL], 30, [tel, tel]); }
+    if (r === "n_wait") await m([8, "……わかった"], [4, "夜中でも、起こしていいからね"]); g.shut("mina"); if (r !== "n_wait" && r !== "n_mom") { S.flags.by = r === "help:thu" ? "mina" : r; return "told"; }
+    await g.wait(3); g.say("mom", "いま休憩。今日は冷えたね。夕飯、食べた？"); const tell = c("tellthu", "食べてない。話したいことがある"); g.offer("mom", r === "n_mom" ? [tell] : [c("warm", "うん、食べたよ"), tell]); S.th.mom.from = g.now();
+    r = await g.race(["warm", "tellthu", ...TEL], 50, [() => g.say("mom", "もう寝たかな。おやすみ")]); if (r !== "warm") { S.flags.by = r === "tellthu" ? "mom" : r; return "told"; }
+    await g.talk("mom", [[5, "えらい"], [3, "あったかくして寝てね。おやすみ"]]); await g.wait(6); g.shut("mom"); g.shut("taku"); return "fri";
   },
 
   // 金曜。届かない3万円と、ニュース
   fri: async g => {
-    const { S } = g, k = (...l) => g.talk("kino2", l); await g.sleep(5, "12:14", "12:22", "専門学校"); await g.wait(2); g.say("school", S.flags.fee ? "お支払い日の変更を承りました\n新しい期限　3月5日（金）" : "本日がお支払い期限です\n58,000円　2月5日（金）"); await g.wait(4);
-    g.say("mina", "衿つけ、今日中に見てほしい。ハルのが一番きれいだから"); const m = g.reply("mina", [c("collar", "いいよ。あとで見るね")]).then(() => g.talk("mina", [[4, "神"]]));
+    const { S } = g, k = (...l) => g.talk("kino2", l); g.think("昼休み。約束の3万円は、まだ届いていない。"); await g.sleep(5, "12:14", "12:22", "専門学校"); await g.wait(2); g.say("school", S.flags.fee ? "お支払い日の変更を承りました\n新しい期限　3月5日（金）" : "本日がお支払い期限です\n58,000円　2月5日（金）"); await g.wait(4);
+    g.say("mina", (knows(S) ? "昨日のこと、あとでちゃんと聞くからね。あと、" : "") + "衿つけ、今日中に見てほしい。ハルのが一番きれいだから"); const m = g.reply("mina", [c("collar", "いいよ。あとで見るね")]).then(() => g.talk("mina", [[4, "神"]]));
     await g.until(() => S.done.collar, 14); g.at("12:26", "12:36"); g.offer("kino2", [c("pay2", "3万円、今日ですよね？"), ...(S.flags.fee ? [] : [c("pay3", "学費の期限が、今日なんです")])]); S.th.kino2.from = g.now(); await k([0, "こんにちは。体は休まりましたか。"]);
     await g.race(["pay2", "pay3"], 45, [() => g.say("kino2", "お疲れが出ていませんか。")]); await k([6, "振り込み、確認中です。"], [4, "もう少しだけ、お待ちください。"]); await ask(g, "kino2", [q("f_when", "何時ごろに、なりますか？", ["今日中には、と聞いています。"]), q("f_what", "確認って、だれが何を確認してるんですか？", [[7, "わたしも、くわしくは聞いていないんです。"]])], [c("f_ok", "待ってます")]); await g.wait(5); g.shut("kino2");
-    g.at("12:41", "12:50"); S.web = { q: "", page: "news" }; const n = () => { S.web = { q: "", page: "news" }; g.notify({ key: "news", app: "web", title: "みどり野新聞", text: "78歳女性、320万円だまし取られる　つつじ台", to: { k: "web" } }); }; n(); S.done["page:news"] = false; await g.need(() => g.seeing("web") && S.done["page:news"], 25, [n, n]); await g.wait(12); if (!S.done.collar) g.shut("mina"); else await m; return "threat";
+    g.at("12:41", "12:50"); S.web = { q: "", page: "news" }; const n = () => { S.web = { q: "", page: "news" }; g.notify({ key: "news", app: "web", title: "みどり野新聞", text: "78歳女性、320万円だまし取られる　つつじ台", to: { k: "web" } }); }; n(); S.done["page:news"] = false; await g.need(() => g.seeing("web") && S.done["page:news"], 25, [n, n]); await g.wait(12); if (!S.done.collar) g.shut("mina"); else await m;
+    if (knows(S)) {
+      S.line = true; await g.talk("mina", [[1, "ニュース、見た？　つつじ台の"], [5, "昨日の家って、ここ？"]]); g.offer("mina", [c("help:news", "……うん。ここだった"), c("n_deny", "ちがうと思う")]); S.th.mina.from = g.now();
+      const r = await g.race(["help:news", "n_deny", ...TEL], 45, [() => g.say("mina", "責めてないよ。心配なだけ")]); if (r !== "n_deny") { g.shut("mina"); S.flags.by = r === "help:news" ? "mina" : r; return "told"; }
+      await g.talk("mina", [[6, "そっか。ならいいんだけど"]]); await g.wait(5); g.shut("mina");
+    }
+    return "threat";
   },
   // 金曜の夕方。玄関の写真
   threat: async g => {
-    const { S } = g, k = (...l) => g.talk("kino2", l); seen(S, "tell"); await g.sleep(5, "16:02", "16:10", "自宅"); await k([0, "ハルさん、いまお話しできますか。"]);
+    const { S } = g, k = (...l) => g.talk("kino2", l); seen(S, "tell"); g.think("部屋に帰ってきた。昼に見たニュースが、頭から離れない。"); await g.sleep(5, "16:02", "16:10", "自宅"); await k([0, "ハルさん、いまお話しできますか。"]);
     const cs = [c("news1", "昨日の家が、ニュースに出ています"), c("quit3", "やめます。もう行きません")];
     const ns = [q("n_env", "あの封筒、お金だったんですか？", [[8, "ハルさんは、受け取っただけです。"]]), q("n_son", "「息子」って、だれのことだったんですか？", [[9, "知らないほうがいいと思います。"]]), q("n_cop", "警察に話したほうが、いいですか？", [[8, "話せば、ハルさんが捕まります。"], [4, "だれにも言わないのが、いちばんです。"]])];
     for (;;) {
       const id = await g.reply("kino2", [...cs.slice(0, -1), ...(S.done.news1 ? ns.slice(0, 3 - cs.length + 1).map(x => x.c) : []), cs.at(-1)], 50, [() => g.say("kino2", "既読がついたので、少し心配しています。")]), x = ns.find(y => y.c.id === id);
       if (x) { ns.splice(ns.indexOf(x), 1); await k(...x.a); }
       else if (id === "news1") { cs.shift(); cs.unshift(c("you", "キノシタさんも、言わされてるんですか？")); await k([8, "つつじ台は、広いですから。"], [5, "別のお宅のことだと思います。"]); }
-      else if (id === "you") { cs.shift(); S.th.kino2.typing = true; g.render(); await g.wait(7); S.th.kino2.typing = false; g.render(); await g.wait(3); await k([3, "どうして、そう思うんですか。"], [8, "明日の夜、もう一度だけお願いします。"]); }
+      else if (id === "you") { cs.shift(); await g.hesitate("kino2", 7); await g.wait(3); await k([3, "どうして、そう思うんですか。"], [8, "明日の夜、もう一度だけお願いします。"]); }
       else break;
     }
     g.shut("kino2"); await g.wait(9); g.at("16:19", "16:34", .15); g.say("kino2", null, "kino2", GATE); await g.wait(5); g.say("kino2", "明日の夜まで"); await g.wait(3); g.say("kino2", "それで終わり"); S.flags.threat = true; await g.until(() => g.viewing("kino2"), 12); await g.wait(5);
@@ -243,16 +271,16 @@ export const scenes = {
   },
   // 土曜。同じ家
   sat: async g => {
-    const { S } = g, k = (...l) => g.talk("kino2", l), bond = ["sew", "care", "you"].filter(id => S.log.some(l => l.id === id)).length; seen(S, "car"); await g.sleep(6, "19:42", "19:50", "自宅"); S.line = true;
-    await k([0, "21時に 駅前に車がきます"], [4, "つつじ台　三宅"], [4, "3人で　電気が消えてから"]); await ask(g, "kino2", [q("s_what", "電気が消えてからって、何をするんですか？", ["着いたら、聞いてください。"]), q("s_pay", "これが終わったら、3万円もらえるんですか？", [[8, "そう聞いています。"]]), q("s_no", "行かなかったら、どうなりますか？", [[7, "写真、見ましたよね。"]])], [S.flags.alone ? c("wrote", "1人で暮らしてるって、わたしが書いたからですか") : c("same", "おとといの、あの人の家です")]); S.th.kino2.typing = true; g.render(); await g.wait(8); S.th.kino2.typing = false; g.render(); await g.wait(3); await k([2, "時間どおりに、お願いします。"]);
-    await g.wait(3); g.shut("kino2"); g.at("19:58", "20:10"); g.act([c("goout", "", { label: "駅前へ行く" })]); const r = await confide(g, [], "tellsat", ["goout"], "いま休憩。今日も冷えるね。灯油ある？"); g.act([]);
+    const { S } = g, k = (...l) => g.talk("kino2", l), bond = ["sew", "care", "you"].filter(id => S.log.some(l => l.id === id)).length; seen(S, "car"); g.think("玄関の写真のことを、だれにも言えないまま、土曜の夜になった。"); await g.sleep(6, "19:42", "19:50", "自宅"); S.line = true;
+    await k([0, "21時に 駅前に車がきます"], [4, "つつじ台　三宅"], [4, "3人で　電気が消えてから"]); await ask(g, "kino2", [q("s_what", "電気が消えてからって、何をするんですか？", ["着いたら、聞いてください。"]), q("s_pay", "これが終わったら、3万円もらえるんですか？", [[8, "そう聞いています。"]]), q("s_no", "行かなかったら、どうなりますか？", [[7, "写真、見ましたよね。"]])], [S.flags.alone ? c("wrote", "1人で暮らしてるって、わたしが書いたからですか") : c("same", "おとといの、あの人の家です")]); await g.hesitate("kino2", 8); await g.wait(3); await k([2, "時間どおりに、お願いします。"]);
+    await g.wait(3); g.shut("kino2"); g.at("19:58", "20:10"); g.act([c("goout", "", { label: "駅前へ行く" })]); const r = await confide(g, [], "tellsat", ["goout"], "いま休憩。今日も冷えるね。夕飯、食べた？"); g.act([]);
     if (r !== "goout") { S.flags.by = r; return "told"; }
     await g.trip("駅前", WAY.sta, "20:22", "20:50", "徒歩と電車", 7); g.at("20:50", "20:59"); await g.wait(2); S.flags.warned = bond >= 2;
     if (S.flags.warned) { await k([3, "乗るな"]); const w = await g.reply("kino2", [c("test", "試してるんですか？"), c("who", "だれですか？"), c("w_why", "どうして、急にそんなこと言うんですか？")], 25, [() => g.say("kino2", "車が来ても 乗らないで")]); await k([4, w === "test" ? "ちがいます" : w === "who" ? "キノシタじゃ ないです" : "荷物の仕事じゃ ないからです"], [4, "きょうまで うそをついていました　これは ほんとうです"], [3, "乗らないで"]); await g.wait(2); g.shut("kino2"); }
-    S.cam = null; g.at("20:59", "21:04"); g.act([c("ride", "", { label: "車に乗る" }), c("away", "", { label: "乗らずに、離れる" })]); const d = await g.race(["ride", "away", ...TEL], 40, [() => { g.waver("car"); g.say("mina", "いまどこ？"); }, () => remindAct(g)]); g.act([]);
+    S.cam = null; g.at("20:59", "21:04"); g.act([c("ride", "", { label: "車に乗る" }), c("away", "", { label: "乗らずに、離れる" }), DIAL]); const d = await g.race(["ride", "away", ...TEL], 40, [() => { g.waver("car"); g.say("mina", "いまどこ？"); }, () => remindAct(g)]); g.act([]);
     if (d === "ride") return S.flags.warned ? "unread" : "thirteen";
     leave(S, "car"); S.flags.by = d === "away" ? null : d; if (S.flags.warned) return "believed";
-    if (d === "away") { await g.trip("自宅", WAY.home, "21:04", "21:29", "徒歩と電車", 6); await k([0, "どこですか"], [4, "家、わかってます"]); g.at("21:31", "21:40"); S.flags.by = await confide(g, [], "tellaway", [], "いま休憩。まだ起きてる？　今日も寒いね。灯油ある？"); } return "told";
+    if (d === "away") { await g.trip("自宅", WAY.home, "21:04", "21:29", "徒歩と電車", 6); await k([0, "どこですか"], [4, "家、わかってます"]); g.at("21:31", "21:40"); S.flags.by = await confide(g, [], "tellaway", [], "いま休憩。まだ起きてる？"); } return "told";
   },
 
   // ---- 結末 ----
@@ -260,79 +288,90 @@ export const scenes = {
   told: async g => {
     const { S } = g, by = S.flags.by, day = S.day; if (!S.exits.length) leave(S, day === 6 ? "car" : "tell"); S.line = false;
     if (by.startsWith("call:")) await phoned(g, by, S.flags.threat ? "threat" : "went"); else if (by === "mina") await withMina(g); else await withMom(g);
-    S.place = "警察署"; await g.facedown("みどり野警察署　相談室", day === 6 ? "23:36" : day === 4 ? "23:52" : "21:10", 9);
+    S.place = "警察署"; g.think(WENT[by] ?? (by === "mina" ? "ミナトと、いっしょに電話をした。そのまま2人で、警察署へ行った。" : "お母さんが来てくれて、いっしょに警察署へ行った。")); await g.facedown("みどり野警察署　相談室", day === 6 ? "23:36" : day === 4 ? S.min < 1200 ? "18:20" : "23:52" : S.flags.threat ? "21:10" : "14:40", 9);
     if (day < 6) {
-      await g.sleep(6, "20:50", "21:04", "自宅"); await g.talk("kino2", [[1, "時間です"], [6, "どこですか"]]); await g.wait(6); g.say("mom", "おまわりさんの車、いま家の前を通ったよ。こっちは大丈夫"); await g.reply("mom", [c("safe", "よかった。わたしも大丈夫")]); await g.wait(5);
+      g.think("木曜のことは、ぜんぶ話した。今夜は、部屋にいるように言われている。"); await g.sleep(6, "20:50", "21:04", "自宅"); await g.talk("kino2", S.flags.threat ? [[1, "時間です"], [6, "どこですか"]] : [[1, "ハルさん、いまお話しできますか。"], [6, "3万円のことで、ご連絡しました。"]]); await g.wait(6); g.say("mom", "おまわりさんの車、いま家の前を通ったよ。こっちは大丈夫"); await g.reply("mom", [c("safe", "よかった。わたしも大丈夫")]); await g.wait(5);
     }
-    const news = day === 6 ? [7, "8:10"] : [7, "8:02"]; await g.sleep(news[0], news[1], "8:10", "自宅"); await headline(g, "つつじ台の住宅前で車を止める　3人を逮捕　住人の女性は無事", true, ["6日夜、つつじ台の住宅の前で、警察官が車を止めた。乗っていた3人が逮捕された。住人の78歳の女性に、けがはなかった。", "この家については、事前に相談が寄せられていた。"]); await g.wait(6);
-    await g.sleep(16, "20:12", "20:20", "自宅"); g.say("mom", "カレー、冷凍したよ。取りにおいで"); await g.reply("mom", [c("curry", "ありがとう。明日、話を聞かれる日だから、そのあと行く")]); await g.talk("mom", [[4, "送ってくよ。朝、電話してね"]]); await g.wait(4); g.say("mina", "袖、2本ともわたしが縫うから。帰ってきたら、いせ込み教えて"); await g.wait(9);
-    await g.sleep(25, "19:30", "19:38", "自宅"); await headline(g, S.flags.warned ? "「キノシタ」名乗る26歳、自分から警察へ" : "「キノシタ」名乗った26歳の元会社員を逮捕　「自分も応募した側だった」", true, ["ほかの人に仕事を紹介していたとみられる。「自分も、代わりに来た側だった」と話している。", "指示を出していた人物は、まだわかっていない。"]); await g.wait(4); g.at("19:58", "20:06"); g.say("mom", "寒いね。灯油ある？"); await g.reply("mom", [c("oil10", "あるよ")]); await g.talk("mom", [[4, "よかった。おやすみ"]]); await g.wait(9); S.end = "oil"; return null;
+    const news = day === 6 ? [7, "8:10"] : [7, "8:02"]; g.think("日曜の朝。昨日の夜、つつじ台で何があったのか、まだ知らない。"); await g.sleep(news[0], news[1], "8:10", "自宅"); await headline(g, "つつじ台の住宅前で車を止める　3人を逮捕　住人の女性は無事", true, ["6日夜、つつじ台の住宅の前で、警察官が車を止めた。乗っていた3人が逮捕された。住人の78歳の女性に、けがはなかった。", "この家については、事前に相談が寄せられていた。"]); await g.wait(6);
+    g.think("学校は、しばらく休むことになった。明日もまた、警察で話を聞かれる。"); await g.sleep(16, "20:12", "20:20", "自宅"); g.say("mom", "カレー、冷凍したよ。取りにおいで"); await g.reply("mom", [c("curry", "ありがとう。明日、話を聞かれる日だから、そのあと行く")]); await g.talk("mom", [[4, "送ってくよ。朝、電話してね"]]); await g.wait(4); g.say("mina", "ハルのジャケット、袖は仮どめしといた。帰ってきたら、仕上げ教えて"); await g.wait(9);
+    g.think("あれから3週間。話を聞かれる日は、まだ続いている。"); await g.sleep(25, "19:30", "19:38", "自宅"); await headline(g, S.flags.warned ? "「キノシタ」名乗る26歳、自分から警察へ" : "「キノシタ」名乗った26歳の元会社員を逮捕　「自分も応募した側だった」", true, ["ほかの人に仕事を紹介していたとみられる。「自分も、代わりに来た側だった」と話している。", "指示を出していた人物は、まだわかっていない。"]); await g.wait(4); g.at("19:58", "20:06"); g.say("mom", "寒いね。灯油ある？"); await g.reply("mom", [c("oil10", "あるよ")]); await g.talk("mom", [[4, "よかった。おやすみ"]]); await g.wait(9); S.end = "oil"; return null;
   },
   // 途中の駅。身分証を送ったあと、木曜までに降りたとき
   station: async g => {
     const { S } = g, k = (...l) => g.talk("kino2", l);
-    if (S.flags.called) { S.place = "警察署"; await g.facedown("みどり野警察署　相談室", "17:40", 7); S.flags.mom = true; await g.sleep(4, "18:50", "19:00", "自宅"); await k([0, "ハルさん、いまどちらですか。"], [5, "先方が、お待ちでした。"]); await g.wait(7); }
-    else if (S.flags.mom) { await g.sleep(4, "10:02", "10:04", "警察署"); await g.facedown("みどり野警察署　相談室", "11:20", 7); S.place = "自宅"; await g.sleep(4, "15:10", "15:20", "自宅"); await k([0, "ハルさん、いまどちらですか。"], [5, "先方が、お待ちです。"]); await g.wait(7); }
-    else if (S.flags.early) { await g.sleep(4, "15:08", "15:18", "専門学校"); await k([0, "どちらにいますか。"], [5, "先方が、お待ちです。"], [6, "拓海さんにも、ご迷惑がかかります。"]); await g.reply("kino2", [c("e_no", "昨日、行きませんと言いました")]); await g.wait(6); g.shut("kino2"); }
-    else { await g.trip("自宅", WAY.flee, "15:22", "16:10", "電車", 6); g.at("16:12", "16:20"); await k([0, "どちらにいますか。"], [4, "先方が、お待ちです。"]); await g.reply("kino2", [c("leave2", "帰りました。会社の名前も言えないので、やめます")]); await k([8, "わかりました。"]); await g.wait(5); g.shut("kino2"); }
-    await g.sleep(4, "22:41", "22:50", "自宅"); g.say("kino2", null, "kino2", GATE); await g.wait(4); g.say("kino2", "明日の夜まで"); await g.wait(3); g.say("kino2", "待ってます"); S.flags.threat = true; await g.until(() => g.viewing("kino2"), 15); await g.wait(8);
-    await g.sleep(5, "9:12", "9:30", "自宅"); S.line = true; let by;
+    if (S.flags.called) { S.place = "警察署"; g.think(WENT[S.flags.called]); await g.facedown("みどり野警察署　相談室", "17:40", 8); g.think("三宅さんの家には、入らなかった。警察で、これまでのことを話してきた。"); S.flags.mom = true; await g.sleep(4, "18:50", "19:00", "自宅"); await k([0, "ハルさん、いまどちらですか。"], [5, "先方が、お待ちでした。"]); await g.wait(7); }
+    else if (S.flags.mom) { g.think("お母さんと、朝から警察へ相談に来た。"); await g.sleep(4, "10:02", "10:04", "警察署"); await g.facedown("みどり野警察署　相談室", "11:20", 7); S.place = "自宅"; g.think("約束の15時を過ぎた。中央駅には、行かなかった。"); await g.sleep(4, "15:10", "15:20", "自宅"); await k([0, "ハルさん、いまどちらですか。"], [5, "先方が、お待ちです。"]); await g.wait(7); }
+    else if (S.flags.early || S.flags.stay) { g.think("約束の15時を過ぎた。中央駅には、行かなかった。"); await g.sleep(4, "15:08", "15:18", S.flags.stay ? "自宅" : "専門学校"); await k([0, "どちらにいますか。"], [5, "先方が、お待ちです。"], [6, "拓海さんにも、ご迷惑がかかります。"]); await g.reply("kino2", [c("e_no", S.flags.stay ? "行きません。会社の名前も言えないので、やめます" : "昨日、行きませんと言いました")]); await g.wait(6); g.shut("kino2"); }
+    else { await g.trip("自宅", S.flags.turned ? WAY.back : WAY.flee, S.flags.turned ? "14:58" : "15:22", S.flags.turned ? "15:43" : "16:10", "電車", 6); g.at("16:12", "16:20"); await k([0, "どちらにいますか。"], [4, "先方が、お待ちです。"]); await g.reply("kino2", [c("leave2", "帰りました。会社の名前も言えないので、やめます")]); await k([8, "わかりました。"]); await g.wait(5); g.shut("kino2"); }
+    g.think("もう終わったと思っていた。寝ようとしたとき、通知が鳴った。"); await g.sleep(4, "22:41", "22:50", "自宅"); g.say("kino2", null, "kino2", GATE); await g.wait(4); g.say("kino2", "明日の夜まで"); await g.wait(3); g.say("kino2", "待ってます"); S.flags.threat = true; await g.until(() => g.viewing("kino2"), 15); await g.wait(8);
+    g.think("ほとんど眠れないまま、朝になった。"); await g.sleep(5, "9:12", "9:30", "自宅"); S.line = true; let by;
     if (S.flags.mom) { await k([0, "見てますよね"]); await g.wait(4); g.notify({ app: "cal", title: "メモ", text: "何か届いたら、返事をせずに電話　#9110", to: { k: "phone" } }); for (;;) { by = await g.race(TEL, 35, [() => g.notify({ app: "cal", title: "メモ", text: "何か届いたら、返事をせずに電話　#9110", to: { k: "phone" } })]); if (by !== "call:mom") break; await g.talk("momtel", [[2, "もしもし。届いた？"], [4, "わたしも行くから。先に、警察に電話して"]]); await g.wait(4); S.done["call:mom"] = false; } }
     else { await k([0, "見てますよね"]); by = await confide(g, [], "tellst", [], "夜勤明け。寒いね。灯油ある？"); }
     S.line = false; if (by === "mina") await withMina(g); else if (by.startsWith("call:")) await phoned(g, by, "station"); else await withMom(g);
-    if (!S.flags.mom) S.place = "警察署", await g.facedown("みどり野警察署　相談室", "14:10", 7);
-    await g.sleep(6, "20:50", "20:58", "自宅"); await g.wait(3); g.say("mom", "これから夜勤。家の前、おまわりさんが見てくれてる。灯油、まだある？"); await g.reply("mom", [c("oil11", "灯油、まだあるよ")]); await g.talk("mom", [[5, "よかった。いってきます"]]); await g.wait(10); S.end = "station"; return null;
+    if (!S.flags.mom) { S.place = "警察署"; g.think(WENT[by] ?? (by === "mina" ? "ミナトと、いっしょに電話をした。そのまま2人で、警察署へ行った。" : "お母さんが来てくれて、いっしょに警察署へ行った。")); await g.facedown("みどり野警察署　相談室", "14:10", 8); }
+    g.think("土曜の夜。家のまわりは、警察の人が見回ってくれている。"); await g.sleep(6, "20:50", "20:58", "自宅"); await g.wait(3); g.say("mom", "これから夜勤。家の前、おまわりさんが見てくれてる。灯油、まだある？"); await g.reply("mom", [c("oil11", "灯油、まだあるよ")]); await g.talk("mom", [[5, "よかった。いってきます"]]); await g.wait(10); S.end = "station"; return null;
   },
   // 乗るな。信じて、離れたとき
   believed: async g => {
     const { S } = g, by = S.flags.by, k = (...l) => g.talk("kino2", l); S.line = false; if (by) await phoned(g, by, "car"); await g.trip("自宅", WAY.home, "21:06", "21:31", "徒歩と電車", 6); await k([0, "ごめんなさい。キノシタはいません。"], [4, "望月といいます。"], [6, "いま、警察署の前にいます。つつじ台のことは、さっき電話で話しました。"]);
     await g.reply("kino2", [c("whytell", "どうして、教えてくれたんですか？"), c("me2", "わたしも、行きます")]); await k([8, S.flags.alone ? "お茶の話を、読んだからです。" : "ハルさんが、あの人のことを、書かなかったからです。"], [5, "わたしも、代わりに来た人でした。"], [5, "だれかに話してください。ひとりで来なくていいです。"]); await g.wait(5); g.shut("kino2");
-    if (!by) { S.line = true; S.flags.by = await confide(g, [], "tellbel", [], "いま休憩。寒いね。灯油ある？"); S.line = false; if (S.flags.by === "mina") await withMina(g); else if (S.flags.by.startsWith("call:")) await phoned(g, S.flags.by, "car"); else await withMom(g); }
-    S.place = "警察署"; await g.facedown("みどり野警察署　相談室", "23:48", 9); await g.sleep(7, "8:10", "8:16", "自宅"); await headline(g, "つつじ台の住宅前で車を止める　26歳の会社員が自分から通報", true, ["6日夜、つつじ台の住宅の前で、警察官が車を止めた。住人の78歳の女性に、けがはなかった。", "通報した会社員は、「キノシタ」と名乗って人を集めていたと話しており、警察が事情を聞いている。"]); await g.wait(6);
-    await g.sleep(69, "15:20", "15:30", "自宅"); g.say("mom", "弁護士さんから、手紙を預かったよ。机に置いた"); await g.wait(5); S.shots.push({ img: "letter.svg", alt: "便せん。「お手紙、読みました。お茶は、飲めましたか。三宅トシ子」とある。" }); g.notify({ app: "pics", title: "写真", text: "返事の手紙", to: { k: "pics" } }); await g.need(() => g.seeing("pics"), 25, [() => g.notify({ app: "pics", title: "写真", text: "返事の手紙", to: { k: "pics" } })]); await g.wait(10);
-    g.say("mom", "読んだ？"); await g.reply("mom", [c("letter", "読んだ。許すとは、書いてなかった")]); await g.talk("mom", [[7, "うん"], [4, "帰ったら、お茶いれるね"]]); await g.wait(9); S.end = "believed"; return null;
+    if (!by) { S.line = true; S.flags.by = await confide(g, [], "tellbel", [], "いま休憩。まだ起きてる？"); S.line = false; if (S.flags.by === "mina") await withMina(g); else if (S.flags.by.startsWith("call:")) await phoned(g, S.flags.by, "car"); else await withMom(g); }
+    S.place = "警察署"; g.think("ひとりでは行かなかった。警察署で、火曜からのことを順番に話した。"); await g.facedown("みどり野警察署　相談室", "23:48", 9); g.think("日曜の朝。昨日の夜、つつじ台で何があったのか、まだ知らない。"); await g.sleep(7, "8:10", "8:16", "自宅"); await headline(g, "つつじ台の住宅前で車を止める　26歳の会社員が自分から通報", true, ["6日夜、つつじ台の住宅の前で、警察官が車を止めた。住人の78歳の女性に、けがはなかった。", "通報した会社員は、「キノシタ」と名乗って人を集めていたと話しており、警察が事情を聞いている。"]); await g.wait(6);
+    g.think("4月。手紙を書いて、お茶代の千円といっしょに、三宅さんへ返した。"); await g.sleep(69, "15:20", "15:30", "自宅"); g.say("mom", "弁護士さんから、手紙を預かったよ。机に置いた"); await g.wait(5); S.shots.push({ img: "letter.svg", alt: "便せん。「お手紙、読みました。お茶は、飲めましたか。三宅トシ子」とある。" }); g.notify({ app: "pics", title: "写真", text: "返事の手紙", to: { k: "pics" } }); await g.need(() => g.seeing("pics"), 25, [() => g.notify({ app: "pics", title: "写真", text: "返事の手紙", to: { k: "pics" } })]); await g.wait(10);
+    g.say("mom", "読んだ？"); await g.reply("mom", [c("letter", "読んだ。許すとは、書いてなかった。お茶は飲めましたか、って")]); await g.talk("mom", [[7, "うん"], [4, "帰ったら、お茶いれるね"]]); await g.wait(9); S.end = "believed"; return null;
   },
   // 既読なし。信じずに乗ったとき
-  unread: async g => { const { S } = g; await g.facedown("車の中", "21:26", 9); g.bag(true); g.say("kino2", "信じなくていい。降りて"); await g.wait(7); await g.sleep(7, "8:10", "8:12", "みどり野警察署"); await headline(g, "つつじ台へ向かう車を警察が止める　3人を逮捕　住人の女性は無事", false); await g.wait(6); await nights(g, [[7, "21:04", "電話、出ないね。充電してる？"], [8, "20:10", "警察の人から、聞いたよ"], [9, "20:31", "着替え、届けた。首もと、あったかくして"]]); g.say("mina", "袖、とっとくね"); await g.wait(9); S.end = "unread"; return null; },
+  unread: async g => { const { S } = g; g.think("車は、つつじ台のほうへ走っていく。だれも、名前を言わない。"); await g.facedown("車の中", "21:26", 9); g.bag(true); g.say("kino2", "信じなくていい。降りて"); await g.wait(7); g.think("車は途中で止められた。電話は警察に預けられ、ハルの手もとにはもうない。"); await g.sleep(7, "8:10", "8:12", "みどり野警察署"); await headline(g, "つつじ台へ向かう車を警察が止める　3人を逮捕　住人の女性は無事", false); await g.wait(6); await nights(g, [[7, "21:04", "電話、出ないね。充電してる？"], [8, "20:10", "警察の人から、聞いたよ"], [9, "20:31", "着替え、届けた。首もと、あったかくして"]]); g.say("mina", "ハルのジャケット、とっとくね"); await g.wait(9); S.end = "unread"; return null; },
   // 13番。黙ったまま乗ったとき
   thirteen: async g => {
-    const { S } = g; await g.facedown("車の中", "21:40", 9); g.bag(true); await g.sleep(7, "8:10", "8:12", "みどり野警察署"); await headline(g, "つつじ台の住宅に3人組　78歳の女性が病院に運ばれる", false); await g.wait(7);
+    const { S } = g; g.think("車は、つつじ台のほうへ走っていく。だれも、名前を言わない。"); await g.facedown("車の中", "21:40", 9); g.bag(true); g.think("ハルも捕まった。電話は警察に預けられ、手もとにはもうない。"); await g.sleep(7, "8:10", "8:12", "みどり野警察署"); await headline(g, "つつじ台の住宅に3人組　78歳の女性が病院に運ばれる", false); await g.wait(7);
     await nights(g, [[7, "20:02", "今日、部屋に寄ったよ。ごはん、冷蔵庫"], [8, "20:10", "警察の人が来た。本当なの"], [9, "20:31", "寒いね。灯油、足しておいたから"], [15, "20:15", "ごはん、冷蔵庫"], [22, "20:12", "おやすみ"]]); await g.wait(4);
     await g.stranger(26, "12:41", "みき先輩", ["久しぶり", "急に1人、来られなくなって", "代わってくれない？"]); await g.wait(4); S.end = "thirteen"; return null;
   }
 };
 
+const WENT = { "call:police": "電話の人に言われたとおりに待った。来てくれた人と、警察署へ行った。", "call:emergency": "電話の人に言われたとおりに待った。来てくれた人と、警察署へ行った。", "call:mom": "お母さんが迎えに来てくれた。いっしょに、警察署へ行った。" };
+// 地図のボタンから、電話の画面をひらく
+const DIAL = { id: "dial", label: "だれかに電話する", go: "phone" };
+// 行くかどうかを、地図のボタンで自分で選ぶ。選ばれるまで待つ
+async function move(g, acts) { g.act(acts); const ids = acts.map(a => a.id).filter(x => x !== "dial"), d = await g.race([...ids, ...(acts.includes(DIAL) ? TEL : [])], 40, [() => remindAct(g), () => remindAct(g)]); g.act([]); return d; }
 const TEL = ["call:police", "call:mom", "call:emergency"];
 const GATE = { img: "home.svg", alt: "夜に撮られた、ハルの実家の玄関。表札に「柚木」。明かりの下に、母の自転車が止まっている。" };
 const remindAct = g => g.notify({ key: "act", app: "map", title: g.S.place, text: g.S.acts.map(a => a.label).join("／"), to: { k: "map" } });
 const headline = async (g, text, open, body = "") => { g.S.headline = [text, ...[body].flat().filter(Boolean)]; g.S.web = { q: "", page: "now" }; g.notify({ key: "news", app: "web", title: "みどり野新聞", text, to: { k: "web" } }); await (open ? g.until(() => g.seeing("web"), 14) : g.wait(3)); if (open && g.seeing("web")) await g.wait(8); };
 const nights = async (g, l) => { for (const [d, t, text] of l) { await g.sleep(d, t, t, "みどり野警察署"); g.say("mom", text); await g.wait(5); } };
 
+// 木曜の夜に、ミナトへ封筒のことを話したか（前の版の記録では、まだ話していない）
+const knows = S => S.log.some(l => l.id === "n_env1" || l.id === "n_env2");
+// ミナトからの声かけ。日によって変える
+const MINA = { news: ["お昼のこと、ずっと考えてた。ほんとに、ちがう家？", "ちがうよ", "……わかった。いつでも言って"], tellsat: ["衿つけ、なんとかできた。いま何してる？", "課題してる", "おつかれ。わたしも、もうちょいやる"], tellaway: ["まだ起きてる？　なんか、気になって", "うん。大丈夫", "ならいいけど。いつでも言って"], tellbel: ["まだ起きてる？　なんか、気になって", "うん。大丈夫", "ならいいけど。いつでも言って"] };
+
 // だれに話すかを選ぶあいだ。母、ミナト、電話。どれも選ばれるまで待ち、やり過ごす返事をしたあとでも話せる
 async function confide(g, own, id, more = [], word = "夜勤の前に、ひとこと。寒いね。灯油ある？") {
-  const { S } = g, tell = c(id, "学費のことなんだけど"), oil = c("oil:" + id, "あるよ"), help = c("help:" + id, "ミナト、聞いてほしいことがある"), fine = c("fine:" + id, "ううん、大丈夫"); let a = false, b = false; if (own.length) { g.offer("kino2", own); S.th.kino2.from = g.now(); }
-  g.say("mom", word); g.offer("mom", [oil, tell]); S.th.mom.from = g.now(); await g.wait(5); if (!S.done[id]) { g.say("mina", "ハル、いまいる？　なんか、元気ないなと思って"); g.offer("mina", [fine, help]); S.th.mina.from = g.now(); }
-  const ids = [...own.map(x => x.id), ...more, id, help.id, ...TEL], hit = () => ids.find(x => S.done[x]), idle = [() => g.say("mina", "返事、ゆっくりでいいから"), () => g.notify({ key: "tel", app: "phone", title: "電話", text: "お母さん／警察の相談 #9110／110", to: { k: "phone" } }), () => more.length && remindAct(g)];
+  const { S } = g, tell = c(id, "お母さん、話したいことがある"), oil = c("oil:" + id, word.endsWith("食べた？") ? "食べたよ" : word.endsWith("起きてる？") ? "起きてるよ" : "あるよ"), help = c("help:" + id, "ミナト、聞いてほしいことがある"), [nudge, fineText, fineBack] = MINA[id === "tellfri" && knows(S) ? "news" : id] ?? ["ハル、いまいる？　なんか、元気ないなと思って", "ううん、大丈夫", "そっか。いつでも言って"], fine = c("fine:" + id, fineText); const tel = () => g.notify({ key: "tel", app: "phone", title: "電話", text: S.day < 6 && S.min < 17 * 60 ? "あやしいバイトの相談は #9110" : "夜と休みの日の相談は 110", to: { k: "phone" } }); let a = false, b = false; if (own.length) { g.offer("kino2", own); S.th.kino2.from = g.now(); }
+  g.say("mom", word); g.offer("mom", [oil, tell]); S.th.mom.from = g.now(); await g.wait(5); if (!S.done[id]) { g.say("mina", nudge); g.offer("mina", [fine, help]); S.th.mina.from = g.now(); await g.wait(10); if (!S.done[id] && !S.done[help.id]) tel(); }
+  const ids = [...own.map(x => x.id), ...more, id, help.id, ...TEL], hit = () => ids.find(x => S.done[x]), idle = [() => g.say("mina", "返事、ゆっくりでいいから"), tel, () => more.length && remindAct(g)];
   for (;;) {
     await g.race([...ids, ...(a ? [] : [oil.id]), ...(b ? [] : [fine.id])], 45, idle.splice(0)); if (hit()) break;
-    if (S.done[oil.id] && !a) { a = true; await g.talk("mom", [[4, "よかった。なんかあったら、言ってね"]]); g.offer("mom", [tell]); } else if (S.done[fine.id] && !b) { b = true; await g.talk("mina", [[4, "そっか。いつでも言って"]]); g.offer("mina", [help]); }
+    if (S.done[oil.id] && !a) { a = true; await g.talk("mom", [[4, word.endsWith("起きてる？") ? "あんまり遅くならないでね。なんかあったら、言って" : "よかった。なんかあったら、言ってね"]]); g.offer("mom", [tell]); } else if (S.done[fine.id] && !b) { b = true; await g.talk("mina", [[4, fineBack]]); g.offer("mina", [help]); }
   }
   for (const t of ["mom", "mina", "kino2"]) g.shut(t); const h = hit(); return h === id ? "mom" : h === help.id ? "mina" : h;
 }
 // 何をしたか、いちばん言いにくいところ
-const deed = S => S.flags.went ? [c("d1", "知らない人の家で、封筒を受け取った。先輩の代わりに"), c("d2", S.day >= 5 ? "中身は、お金だったと思う。ニュースになってる" : "中身は見てない。会社の名前も、聞いてない")] : [c("d1", "先輩の代わりに、荷物の仕事を引き受けた"), c("d2", "途中でやめたら、家の写真が届いた")];
+const deed = S => S.flags.went ? [c("d1", "知らない人の家で、封筒を受け取った。先輩の代わりに"), c("d2", S.day >= 5 ? "中身は、お金だったと思う。ニュースになってる" : "中は見てない。でも、お金だったかもしれない")] : [c("d1", "先輩の代わりに、荷物の仕事を引き受けた"), c("d2", "途中でやめたら、家の写真が届いた")];
 async function withMom(g) {
-  const { S } = g, d = deed(S); await g.talk("mom", [[4, "どうした？"]]); await g.reply("mom", [c("m1", S.flags.fee ? "あと58,000円足りなくて、待ってもらってる" : S.day > 5 ? "期限、過ぎちゃった。あと58,000円" : "58,000円、足りない。それで、変な仕事をした")]); await g.talk("mom", [[6, "うん"], [3, "続けて"]]); await g.reply("mom", [d[0]]); await g.wait(4); await g.reply("mom", [d[1]]); await g.wait(6);
-  await g.talk("momtel", [[0, "もしもし、ハル？"], [3, "いま、どこにいるの？"]]); await g.reply("momtel", [c("m2", S.place === "駅前" ? "駅の前" : "部屋にいる")]); await g.talk("momtel", [[3, "そこにいて。いま行く。電話、切らなくていいから"]]); await g.reply("momtel", [c("m3", "怒ってる？"), c("m4", "ごめんなさい")]); await g.talk("momtel", [[5, "怒るのは、あとにする"], [4, "話してくれて、よかった"], [4, S.flags.threat ? "家の写真のことも、いっしょに警察で話そう。わたしは大丈夫" : "いっしょに警察に行こう。わたしもいるから"]]); await g.wait(7); g.shut("momtel"); g.shut("mom");
+  const { S } = g, d = deed(S); await g.talk("mom", [[4, "どうした？"]]); await g.reply("mom", [c("m1", S.log.some(l => l.id === "hide") ? "見つかったって言ったバイト、変な仕事だった" : S.flags.fee ? "あと58,000円足りなくて、待ってもらってる。それで、変な仕事をした" : S.day > 5 ? "期限、過ぎちゃった。あと58,000円。それで、変な仕事をした" : "58,000円、足りない。それで、変な仕事をした")]); await g.talk("mom", [[6, "うん"], [3, "続けて"]]); await g.reply("mom", [d[0]]); await g.wait(4); await g.reply("mom", [d[1]]); await g.wait(6);
+  await g.talk("momtel", [[0, "もしもし、ハル？"], [3, "いま、どこにいるの？"]]); await g.reply("momtel", [c("m2", S.place === "駅前" ? "駅の前" : S.place === "専門学校" ? "学校" : "部屋にいる")]); await g.talk("momtel", [[3, "そこにいて。いま行く。電話、切らなくていいから"]]); await g.reply("momtel", [c("m3", "怒ってる？"), c("m4", "ごめんなさい")]); await g.talk("momtel", [[5, "怒るのは、あとにする"], [4, "話してくれて、よかった"], [4, S.flags.threat ? "家の写真のことも、いっしょに警察で話そう。わたしは大丈夫" : "いっしょに警察に行こう。わたしもいるから"]]); await g.wait(7); g.shut("momtel"); g.shut("mom");
 }
 async function withMina(g) {
-  const { S } = g, d = deed(S); await g.talk("mina", [[3, "いる。どうした？"]]); await g.reply("mina", [d[0]]); await g.wait(5); await g.reply("mina", [d[1]]); await g.talk("mina", [[8, "うん"], [4, "ハル、ごはん食べた？"], [4, "いまからそっち行く。いっしょに警察に電話しよ。わたしも横にいる"]]); await g.reply("mina", [c("n1", "嫌いにならない？"), c("n2", "うん。来て")]); await g.talk("mina", [[3, "ならない。鍵あけといて"], [4, "お母さんにも、あとで話そう。いっしょにいるから"]]); await g.wait(6); g.shut("mina");
+  const { S } = g, near = S.place === "専門学校", k = (...l) => g.talk("mina", l), d = !knows(S) ? deed(S) : S.day === 4 || S.done["help:news"] ? [] : [c("d1", "お昼のニュース、ほんとは、わたしが行った家だった"), c("d2", "やめるって言ったら、実家の写真が届いた")];
+  if (d.length) { await k([3, "いる。どうした？"]); await g.reply("mina", [d[0]]); await g.wait(5); await g.reply("mina", [d[1]]); } await k([d.length ? 8 : 5, "うん"], [4, "話してくれて、よかった"], [4, near ? "いまそっちの教室行く。いっしょに警察に電話しよ。わたしも横にいる" : "いまからそっち行く。いっしょに警察に電話しよ。わたしも横にいる"]); await g.reply("mina", [c("n1", "嫌いにならない？"), c("n2", "うん。来て")]); await k([3, near ? "ならない。そこにいて" : "ならない。鍵あけといて"], [4, "お母さんにも、あとで話そう。いっしょにいるから"]); await g.wait(6); g.shut("mina");
 }
 async function phoned(g, by, at) {
-  const { S } = g; if (by === "call:mom") { await g.talk("momtel", [[2, "ハル？　めずらしい。どうした？"]]); await g.reply("momtel", [c("p0", "こわい仕事を、引き受けちゃった")]); await g.talk("momtel", [[5, "うん。聞いてる"], [3, "いま、どこにいるの？"]]); await g.reply("momtel", [c("p1", "外。知らない町"), c("p2", "部屋にいる"), c("p3", "駅の前")].filter(x => x.id === (S.place === "駅前" ? "p3" : S.place === "自宅" ? "p2" : "p1"))); await g.talk("momtel", [[4, "わかった。人のいるところで待ってて。迎えに行く"], [4, "そのまま、いっしょに警察に行こう"]]); await g.wait(6); g.shut("momtel"); return; }
-  const id = by.slice(5), k = (...l) => g.talk(id, l); await k([2, id === "police" ? "警察の相談窓口です。" : "110番です。"], [3, "いま、どこにいますか。けがはありませんか。"]); await g.reply(id, [c("w1", S.place === "自宅" ? "自分の部屋です。けがはないです" : S.place === "駅前" ? "駅の前です。けがはないです" : "つつじ台です。けがはないです")]);
-  await k([4, "よかったです。話せるところからで、大丈夫ですよ。"]); await g.reply(id, [at === "door" ? c("w2", "頼まれて来たけど、会社の名前も、何を受け取るのかも知りません") : at === "station" ? c("w2", "仕事をやめたら、実家の写真が届きました") : at === "car" ? c("w2", "車に乗れと言われています。行き先は、つつじ台の三宅さんの家です") : c("w2", "木曜に、つつじ台の家で封筒を受け取りました。お金だったと思います")]);
-  await k([5, "電話してくれて、ありがとうございます。"], [4, S.place === "自宅" ? "ドアの鍵をかけてください。これから、そちらに人が向かいます。" : "その場所を離れて、人のいる明るいところへ行けますか。こちらからも、人が向かいます。"]); await g.reply(id, [c("w3", "実家の住所を、送ってしまいました")]); await k([5, "ご実家にも、見回りを出します。相手に返事はしなくていいです。"], [4, "やり取りは、消さずに見せてください。"]); if (await g.reply(id, [c("w4", "わたし、捕まりますか？"), c("w5", "わかりました")]) === "w4") await k([6, "いまここで、大丈夫とは言えません。"], [4, "でも、自分から話してくれたことは、ちゃんと伝えます。ひとりで決めずに、いっしょに順番に話しましょう。"]); await g.wait(7); g.shut(id);
+  const { S } = g; if (by === "call:mom") { await g.talk("momtel", [[2, "ハル？　めずらしい。どうした？"]]); await g.reply("momtel", [c("p0", "こわい仕事を、引き受けちゃった")]); await g.talk("momtel", [[5, "うん。聞いてる"], [3, "いま、どこにいるの？"]]); await g.reply("momtel", [c("p1", "外。知らない町"), c("p2", "部屋にいる"), c("p3", "駅の前"), c("p4", "学校")].filter(x => x.id === (S.place === "駅前" ? "p3" : S.place === "専門学校" ? "p4" : S.place === "自宅" ? "p2" : "p1"))); await g.talk("momtel", [[4, "わかった。人のいるところで待ってて。迎えに行く"], [4, "そのまま、いっしょに警察に行こう"]]); await g.wait(6); g.shut("momtel"); return; }
+  const id = by.slice(5), k = (...l) => g.talk(id, l); await k([2, id === "police" ? "警察の相談窓口です。" : "110番です。"], [3, "いま、どこにいますか。けがはありませんか。"]); await g.reply(id, [c("w1", S.place === "自宅" ? "自分の部屋です。けがはないです" : S.place === "駅前" ? "駅の前です。けがはないです" : S.place === "専門学校" ? "学校です。けがはないです" : "つつじ台です。けがはないです")]);
+  await k([4, "よかったです。話せるところからで、大丈夫ですよ。"]); await g.reply(id, [at === "door" ? c("w2", "頼まれて来たけど、会社の名前も、何を受け取るのかも知りません") : at === "station" ? c("w2", "仕事をやめたら、実家の写真が届きました") : at === "car" ? c("w2", "車に乗れと言われています。行き先は、つつじ台の三宅さんの家です") : c("w2", S.day === 4 ? "今日の午後、つつじ台の家で、封筒を受け取りました。お金だったかもしれません" : "木曜に、つつじ台の家で封筒を受け取りました。お金だったと思います")]);
+  await k([5, "電話してくれて、ありがとうございます。"], [4, S.place === "自宅" ? "ドアの鍵をかけてください。これから、そちらに人が向かいます。" : S.place === "専門学校" ? "そのまま、人のいる部屋で待っていてください。これから、そちらに人が向かいます。" : "その場所を離れて、人のいる明るいところへ行けますか。こちらからも、人が向かいます。"]); await g.reply(id, [c("w3", "実家の住所を、送ってしまいました")]); await k([5, "ご実家にも、見回りを出します。相手に返事はしなくていいです。"], [4, "やり取りは、消さずに見せてください。"]); if (await g.reply(id, [c("w4", "わたし、捕まりますか？"), c("w5", "わかりました")]) === "w4") await k([6, "いまここで、大丈夫とは言えません。"], [4, "でも、自分から話してくれたことは、ちゃんと伝えます。ひとりで決めずに、いっしょに順番に話しましょう。"]); await g.wait(7); g.shut(id);
 }
 
 // 物語の場面の外でかけた電話
@@ -370,7 +409,7 @@ export const ENDS = {
   unread: { title: "既読なし", text: ["「乗るな」は、罠に見えました。ハルは車に乗り、車は家に着く前に止められました。つつじ台の人は無事でした。", "ハルの電話には、開かれなかった1通が残っています。"] },
   thirteen: { title: "13番", text: ["約束の3万円は、届きませんでした。ハルが受け取ったのは、写真の5,000円と、お茶代の千円だけです。", "名簿には、もう次の行が書かれています。"] }
 };
-export const EXITS = [["refuse", "火曜", "先輩の頼みを断る"], ["start", "火曜", "写真の仕事を断る"], ["card", "水曜", "身分証を送る前にやめる"], ["mom", "水曜", "母に「学費のことなんだけど」と書く"], ["night", "水曜", "前の夜に、行くのをやめる"], ["door", "木曜", "玄関の前で帰る"], ["tell", "その後", "したことを、だれかに話す"], ["car", "土曜", "車に乗らない"]];
+export const EXITS = [["refuse", "火曜", "先輩の頼みを断る"], ["start", "火曜", "写真の仕事を断る"], ["card", "水曜", "身分証を送る前にやめる"], ["mom", "水曜", "母に「学費のことなんだけど」と書く"], ["night", "水曜", "前の夜に、行くのをやめる"], ["door", "木曜", "荷物を受け取る前に帰る"], ["tell", "その後", "したことを、だれかに話す"], ["car", "土曜", "車に乗らない"]];
 // 途中で湧く疑問と、ほんとうの答え。ids のどれかを聞いていれば「聞いた」と出す
 export const ANSWERS = [
   { ids: ["high", "k_high", "n_high", "d_high"], q: "運ぶだけで、どうして3万円なのか", said: "急ぎだから、上乗せしています", truth: "捕まる役を、だれかに引き受けさせるための金額でした。払うつもりは、はじめからありません。" },

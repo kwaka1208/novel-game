@@ -4,6 +4,8 @@ const { chromium } = require("playwright");
 (async () => {
   const [mode, shots] = [process.argv[2], require("node:path").join(__dirname, "../dist/mio-shots")]; require("fs").mkdirSync(shots, { recursive: true });
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: +(process.argv[3] || 390), height: +(process.argv[4] || 760) } }); const errs = [];
+  // 既読がつく前に「入力中」が出たら、エラーとして残す
+  await p.addInitScript(() => new MutationObserver(() => { const t = document.querySelector(".thread .typing:not([hidden])"), m = [...document.querySelectorAll(".thread .msg.me")].at(-1); if (t && m && !/既読/.test(m.textContent)) console.error("既読より先に入力中: " + m.textContent); }).observe(document, { childList: true, subtree: true, attributes: true }));
   p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
   await p.clock.install(); await p.goto("http://localhost:8123/mio/"); await p.screenshot({ path: `${shots}/${mode}-0.png` });
   await p.click(".ask"); let t = 0, n = 0; const run = async s => { await p.clock.runFor(s * 1000); t += s; };
