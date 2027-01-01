@@ -91,5 +91,6 @@ python3 -m http.server 8000
 - `kounin/scenes.js` が物語の文と流れ、`kounin/kounin.js` が画面の部品、`kounin/kounin.css` が見た目（土台は `phone/phone.css` と `mio/mio.css`）。場面は名前で分け、次の場面の名前を返す。
 - 返事をするまで、物語は先へ進まない。返事をしないことを「はい」とはみなさない。
 - 選んだ言葉は `log` に残る。もう1台の電話（運営側のナオ）で遊ぶときの、相手の返事に使うため、言葉の id は後から変えない。送る前の選び直しと長い間は `waver` として数える。
+- 遊ぶ人が抱きそうな疑問は、`scenes.js` の `ask` で聞けるようにする。聞いた疑問は、終わりのページの `ANSWERS` で答えと並べて見せる。質問を足したら、id を `ANSWERS` にも足す。
 - 遊ぶ人が自由に文を書く欄は置かない（検索を除く）。勧誘や脅しにそのまま使える文や手順は、物語にも書かない。
-- 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-kounin.cjs <名前>` を、ファイルの `MODES` にある16の名前で通す（Playwright が要る。木曜の初めの記録を作るので `believe` を先に）。画面の写しは `dist/kounin-shots/` に入る。
+- 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-kounin.cjs <名前>` を、ファイルの `MODES` にある18の名前で通す（Playwright が要る。木曜の初めの記録を作るので `believe` を先に）。画面の写しは `dist/kounin-shots/` に入る。
