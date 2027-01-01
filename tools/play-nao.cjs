@@ -23,6 +23,7 @@ const MODES = {
   const shot = async name => process.argv[5] !== "fast" && p.screenshot({ path: `${shots}/${mode}-${String(++n).padStart(3, "0")}-${name}.png` }), scene = () => p.evaluate(() => JSON.parse(localStorage.getItem("novel:kounin:nao:v1"))?.scene), home = () => tap(".keysbar button >> nth=1");
   await shot("intro"); await tap(".ask");
   while (Date.now() - began < 100000 && !await has(".aft")) {
+    if (await has(".off.down .l-open")) { await shot("down"); await tap(".off.down .l-open"); continue; }
     if (await has(".off,.flash,.bagged,.lock.other")) { const k = await has(".lock.other") ? "other" : await has(".bagged") ? "bag" : "off", key = k + Math.floor(t / 10); if (k !== "off" && !used[key]) { used[key] = 1; await shot(k); } await run(2); continue; }
     const sc = await scene(), chips = await p.locator(".picks button.chip").allInnerTexts(); if (trail.at(-1) !== sc) trail.push(sc);
     if (await has(".go:not(:disabled)")) { await tap(".go:not([disabled])", 2); continue; }
@@ -37,6 +38,7 @@ const MODES = {
     if (await has(".acts button")) { await shot("act"); await tap(".acts button"); continue; }
     if (await has(".banner.on")) { await tap(".banner.on"); await shot("app"); continue; } if (await has(".lock .l-note")) { await shot("lock"); await tap(".lock .l-note"); await shot("app"); continue; }
     await run(1);
+    if (idle > 16 && await has(".lock .l-open")) { await tap(".lock .l-open"); continue; }
     if (++idle > 16 && await has(".keysbar") && !await has(".lock")) { idle = 0; await tap(".keysbar button >> nth=2", .3); if (await has(".sheet .l-note")) await tap(".sheet .l-note"); else { await tap(".sheet .ib"); await home(); await tap(`.cell[aria-label^="${++v % 3 ? "カタライ" : "メッセージ"}"]`); await tap(`.row >> nth=${v % 2}`); } }
   }
   const ended = await has(".aft"); if (ended) await p.screenshot({ path: `${shots}/${mode}-after.png`, fullPage: true }); const end = await p.evaluate(() => JSON.parse(localStorage.getItem("novel:kounin:nao:v1"))?.end), ok = ended && end === M0.end && !errs.length;

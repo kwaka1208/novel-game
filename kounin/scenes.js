@@ -81,8 +81,9 @@ export const scenes = {
       } else break;
     }
     await g.talk("taku", [[3, "助かる。まじで"], [3, "担当のキノシタさんって人に、連絡先伝えとく"], [3, "いい人だから。言われたとおりやれば大丈夫"]]);
-    // 何か言いかけて、やめる
-    await g.wait(5); await g.hesitate("taku", 6); await g.wait(4); await g.talk("taku", [[3, "いや、なんでもない。ありがとな"]]); await g.wait(5); g.shut("taku"); await m0(g, m);
+    // 何か送って、すぐに取り消す。跡が残るので、その瞬間を見ていなくてもわかり、聞くこともできる
+    await g.wait(5); await g.retract("taku", 6); await g.wait(3); await g.talk("taku", [[3, "ごめん、いまの消した"]]);
+    if (await g.reply("taku", [c("cut_q", "何を消したんですか？"), c("cut_ok", "はい。大丈夫です")]) === "cut_q") await g.talk("taku", [[9, "いや、なんでもない"], [4, "ありがとな"]]); else await g.talk("taku", [[5, "ありがとな"]]); await g.wait(5); g.shut("taku"); await m0(g, m);
     return "hello";
   },
   // 火曜の午後。キノシタ
@@ -416,6 +417,7 @@ export const ENDS = {
 const EXITS = [["refuse", "火曜", "先輩の頼みを断る"], ["start", "火曜", "写真の仕事を断る"], ["card", "水曜", "身分証を送る前にやめる"], ["mom", "水曜", "母に「学費のことなんだけど」と書く"], ["night", "水曜", "前の夜に、行くのをやめる"], ["door", "木曜", "荷物を受け取る前に帰る"], ["tell", "その後", "したことを、だれかに話す"], ["car", "土曜", "車に乗らない"]];
 // 途中で湧く疑問と、ほんとうの答え。ids のどれかを聞いていれば「聞いた」と出す
 const ANSWERS = [
+  { ids: ["cut_q"], q: "先輩は、何を送って消したのか", said: "いや、なんでもない", truth: "「やっぱり来るな」でした。代わりを出せば抜けられると言われていた先輩は、止める言葉を送って、すぐに取り消しました。" },
   { ids: ["high", "k_high", "n_high", "d_high"], q: "運ぶだけで、どうして3万円なのか", said: "急ぎだから、上乗せしています", truth: "捕まる役を、だれかに引き受けさせるための金額でした。払うつもりは、はじめからありません。" },
   { ids: ["firm", "k_firm", "f_firm", "n_firm", "n_firm2", "which", "t_firm", "noname"], q: "なんという会社なのか", said: "あとでご説明しますね", truth: "会社はありません。だから、何度聞いても答えが先に延びました。" },
   { ids: ["inside", "k_in", "h_open", "n_env"], q: "荷物の中身は何か", said: "大切な書類です", truth: "だまし取ったお金でした。開けないように言ったのは、気づかれるとやめられてしまうからです。" },
