@@ -4,7 +4,7 @@ import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover } from "./pa
 
 const app = $("#app"), BASE = document.body.dataset.story, WEEK = "日月火水木金土";
 // 作品の設定。KEY 記録の名前、cls 見た目の名前、month [年, 月（0から）]、PEOPLE、PAGES、TOWN、INTRO、APPS、grid() と dock と badges ホームのアプリ、first 行き先のない通知が開くアプリ、
-// fresh() 新しい記録、play(G) 場面を順に進める、choose(id, c) 言葉を選んだとき、link(l) 会話の中のボタン。ほかは任意
+// fresh() 新しい記録、play(G) 場面を順に進める、choose(id, c) 言葉を選んだとき、link(l) 会話の中のボタン。S.watch は [名前, ようす]。地図で、自分ではなくほかの人の点を見ているとき。ほかは任意
 let C, S, phone, scr, T = 0, last = 0, touched = 0, start = 0, comp = null, waiters = [], sound = true, playing = false, bannerAt = -1e9;
 const icon = k => tile(C.APPS[k]);
 const dayName = d => { const x = new Date(Date.UTC(...C.month, d)); return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${WEEK[x.getUTCDay()]}）`; }; // 日は「その月の何日目か」で持つ
@@ -108,7 +108,7 @@ function shade() { closeSheets(); const n = el("div", { class: "sheet top notes"
 const think = text => { S.mind = text; }, mind = () => S.mind ? el("p", { class: "mind" }, S.mind) : null;
 async function sleep(day, time, cap = time, place = S.place) {
   comp = null; const n = el("div", { class: "off" }); phone.append(n); $(".banner", phone).classList.remove("on"); closeSheets(); await wait(1.1);
-  S.day = day; S.place = place; S.trip = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); S.shown = S.mind; S.mind = null; paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
+  S.day = day; S.place = place; S.trip = S.watch = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); S.shown = S.mind; S.mind = null; paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
 }
 // 移動。地図の現在地は、時計の進みに合わせて動く
 function depart(to, path, dep, arr, how) { S.trip = { to, path, dep: mins(dep), arr: mins(arr), how }; at(dep, arr); notify({ key: "trip", app: "map", title: `${to}へ移動中`, text: `到着予定 ${arr}　${how}`, to: { k: "map" } }); }
@@ -121,15 +121,16 @@ async function facedown(mode, time, secs) {
   S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
 }
 // ---- アプリ ----
-const said = m => m.text ?? (m.img ? "写真" : "スタンプ");
-const list = k => [bar(C.APPS[k][0]), scroll("list", Object.keys(S.th).filter(id => appOf(id) === k && S.th[id].msgs.length).sort((a, b) => { const x = S.th[a].msgs.at(-1), y = S.th[b].msgs.at(-1); return y.day - x.day || y.min - x.min; }).map(id => { const p = C.PEOPLE[id], m = S.th[id].msgs.at(-1), n = unread(id); if (C.gone?.(id, m)) return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, "メッセージは消えました"))); return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, said(m))), el("span", { class: "side" }, el("time", {}, m.day === S.day ? hhmm(m.min) : dayName(m.day).slice(0, -3)), n ? el("i", { class: "badge" }, String(n)) : null)); }))];
+const said = m => m.cut ? "送信が取り消されました" : m.text ?? (m.img ? "写真" : "スタンプ");
+const lastOf = id => S.th[id].msgs.at(-1) ?? { day: S.day, min: S.min, text: "" }; // まだ何も書いていない相手は、いまの時刻に並べる
+const list = k => [bar(C.APPS[k][0]), scroll("list", Object.keys(S.th).filter(id => appOf(id) === k && (S.th[id].msgs.length || S.th[id].choices.length)).sort((a, b) => { const x = lastOf(a), y = lastOf(b); return y.day - x.day || y.min - x.min; }).map(id => { const p = C.PEOPLE[id], m = lastOf(id), n = unread(id); if (C.gone?.(id, m)) return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, "メッセージは消えました"))); return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, said(m))), el("span", { class: "side" }, el("time", {}, m.day === S.day ? hhmm(m.min) : dayName(m.day).slice(0, -3)), n ? el("i", { class: "badge" }, String(n)) : null)); }))];
 VIEWS.talk = () => list("talk");
 VIEWS.thread = ({ id }) => {
   const p = C.PEOPLE[id], t = S.th[id], rows = []; let prev;
   for (const m of t.msgs) { if (C.gone?.(id, m)) continue;
     if (prev?.day !== m.day) rows.push(el("p", { class: "day" }, dayName(m.day))); const cont = prev && prev.day === m.day && prev.who === m.who;
-    const body = m.img ? el("img", { class: "sent", src: BASE + m.img, alt: m.alt, onload: () => { if (viewing(id)) { const s = $(".scroll", scr); s.scrollTop = s.scrollHeight; } } }) : C.body?.(m) ?? el("span", { class: "bb" }, m.text);
-    rows.push(el("div", { class: "msg" + (m.me ? " me" : "") + (cont ? " cont" : "") }, m.me ? null : face(C.PEOPLE[m.who]), el("div", { class: "wrap" }, p.group && !m.me && !cont ? el("small", {}, C.PEOPLE[m.who].name) : null, body, m.link ? btn("main", null, () => C.link(m.link), m.link.text) : null, m.like ? el("span", { class: "liked" }, svg(I.heart), "いいね") : null), el("small", {}, m.me && m.read ? el("span", {}, "既読") : null, hhmm(m.min)))); prev = m;
+    const body = m.img && !m.cut ? el("img", { class: "sent", src: BASE + m.img, alt: m.alt, onload: () => { if (viewing(id)) { const s = $(".scroll", scr); s.scrollTop = s.scrollHeight; } } }) : C.body?.(m) ?? el("span", { class: "bb" + (m.cut ? " cut" : "") }, m.cut ? said(m) : m.text);
+    rows.push(el("div", { class: "msg" + (m.me ? " me" : "") + (cont ? " cont" : "") }, m.me ? null : face(C.PEOPLE[m.who]), el("div", { class: "wrap" }, p.group && !m.me && !cont ? el("small", {}, C.PEOPLE[m.who].name) : null, body, m.link ? btn("main", null, () => C.link(m.link), m.link.text) : null, m.like ? el("span", { class: "liked" }, svg(I.heart), "いいね") : null), el("small", {}, m.me && m.read && !m.cut ? el("span", {}, "既読") : null, hhmm(m.min)))); prev = m;
   }
   const mine = comp?.id === id ? comp : null, cs = t.choices, can = mine && !mine.busy;
   const chips = mine?.busy ? cs.map(c => el("span", { class: "chip wait" }, c.label ?? c.text)) : [can && mine.c.more && !mine.more ? btn("chip add", null, () => C.addTo(mine.c.more), mine.c.more.label) : null, ...cs.map(c => btn("chip" + (c.word ? " word" : "") + (mine?.c === c ? " on" : ""), null, () => C.choose(id, c), c.label ?? c.text))];
@@ -148,7 +149,7 @@ const paintTrip = () => $(".me-pin", scr)?.setAttribute("transform", `translate(
 VIEWS.map = () => {
   const t = S.trip, m = el("div", { class: "town-map" }), goal = t?.to ?? S.place;
   m.innerHTML = `<svg viewBox="0 0 390 540" preserveAspectRatio="xMidYMid slice" role="img" aria-label="町の地図"><rect width="390" height="540" fill="#edf0e6"/><path d="M-10 330Q60 310 130 325T260 312 400 330V356Q300 336 200 346T-10 352z" fill="#a9cfe0"/><path d="${C.parks}" fill="#d3e3c1"/><g stroke="#fff" stroke-width="15" fill="none"><path d="M80 0V540M200 0V540M320 0V540M0 110H390M0 250H390M0 390H390M0 470H390"/></g><path d="M0 60L390 30" stroke="#b9bfc4" stroke-width="7" stroke-dasharray="14 6"/>${t ? `<path d="M${t.path.map(p => p.join(" ")).join("L")}" fill="none" stroke="#3b7ea6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${Object.entries(C.TOWN).map(([n, [x, y, dy = -17]]) => `<g transform="translate(${x} ${y})"><circle r="8" fill="${n === goal ? "#c4523c" : "#5b6b7c"}" stroke="#fff" stroke-width="3"/><text y="${dy}" text-anchor="middle" font-size="15" font-weight="700" fill="#27333a" stroke="#fff" stroke-width="5" paint-order="stroke">${n}</text></g>`).join("")}<g class="me-pin"><circle class="halo" r="22" fill="#2f7fd0" opacity=".25"/><circle r="10" fill="#2f7fd0" stroke="#fff" stroke-width="4"/></g></svg>`;
-  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`), S.acts?.length ? el("div", { class: "acts" }, S.acts.map((a, i) => btn("main" + (i ? " sub2" : ""), null, () => { if (a.go) return go({ k: a.go }); S.acts = []; S.done[a.id] = true; C.chose?.(a.id); render(); }, a.label))) : null)];
+  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, S.watch ? S.watch[0] : goal), el("span", {}, S.watch ? S.watch[1] : !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`), S.acts?.length ? el("div", { class: "acts" }, S.acts.map((a, i) => btn("main" + (i ? " sub2" : ""), null, () => { if (a.go) return go({ k: a.go }); S.acts = []; S.done[a.id] = true; C.chose?.(a.id); render(); }, a.label))) : null)];
 };
 VIEWS.web = () => {
   const w = S.web, pg = w.page === "now" ? { id: "now", ...C.now(S.headline) } : C.PAGES.find(p => p.id === w.page); if (pg) S.done["page:" + pg.id] = true;
@@ -167,10 +168,12 @@ const site = p => el("div", { class: "site " + p.look }, el("div", { class: "mas
 // ---- 始まりと終わり ----
 const page = (...k) => { playing = false; phone = scr = null; app.replaceChildren(el("div", { class: "desk dark" }, ...k)); scrollTo(0, 0); };
 function soundBox() { const c = el("input", { type: "checkbox", checked: sound, onchange: e => { sound = e.target.checked; } }); return el("label", { class: "snd" }, c, C.soundLabel ?? "通知音を鳴らす"); }
-function intro() { page(el("div", { class: "intro" }, el("h1", {}, C.INTRO.title), C.INTRO.body.map(t => el("p", {}, t)), el("ul", { class: "how" }, C.INTRO.how.map(t => el("li", {}, t))), soundBox(), btn("ask", null, () => { S = C.fresh(); run(); }, C.INTRO.button))); }
-function resume(old) { page(el("div", { class: "scene fin" }, el("h1", {}, C.INTRO.title), el("p", {}, `${dayName(old.day)}まで進んでいます`), soundBox(), btn("ask", null, () => { S = old; run(); }, "続きから"), btn("ask sub", null, () => { store(C.KEY, null); intro(); }, "はじめから"))); }
+function intro() { page(el("div", { class: "intro" }, el("h1", {}, C.INTRO.title), C.INTRO.body.map(t => el("p", {}, t)), el("ul", { class: "how" }, C.INTRO.how.map(t => el("li", {}, t))), soundBox(), btn("ask", null, () => { S = C.fresh(); run(); }, C.INTRO.button), C.more?.())); }
+function resume(old) { page(el("div", { class: "scene fin" }, el("h1", {}, C.INTRO.title), el("p", {}, `${dayName(old.day)}まで進んでいます`), soundBox(), btn("ask", null, () => { S = old; run(); }, "続きから"), btn("ask sub", null, () => { store(C.KEY, null); intro(); }, "はじめから"), C.more?.())); }
 // 場面に渡す道具。作品は extend で足す
-const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, hesitate, think, offer, shut, sleep, trip, depart, arrive, facedown, viewing, open, seeing: k => here()?.k === k && !covered(), render: () => render(), now: () => T, lock: () => { S.locked = true; paintLock(); },
+// 送った言葉を、だれかが取り消す
+const undo = id => { const m = S.th[id].msgs.findLast(x => x.me); if (m) { m.cut = true; if (viewing(id)) render("end"); } };
+const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, hesitate, think, offer, shut, undo, sleep, trip, depart, arrive, facedown, viewing, open, seeing: k => here()?.k === k && !covered(), render: () => render(), now: () => T, lock: () => { S.locked = true; paintLock(); },
   // 言葉を並べて、どれかが送られるのを待つ。送られた言葉の id を返す
   reply: async (id, cs, idle, nudges) => { S.th[id].from = T; offer(id, cs); await need(() => cs.some(c => S.done[c.id]), idle, nudges); return cs.find(c => S.done[c.id]).id; },
   // いくつかの会話や電話のうち、先に起きたものの id を返す。どれも起きなければ待ち続ける

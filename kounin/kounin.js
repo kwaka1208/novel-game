@@ -1,10 +1,16 @@
-// 「後任」だけの画面と流れ。物語の文は scenes.js、電話の土台は ../phone/story.js にある。見た目の土台は phone.css と mio.css
-import { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, ENDS, EXITS, ANSWERS, FACTS, CALLS, scenes } from "./scenes.js";
+// 「後任」だけの画面と流れ。物語の文は scenes.js（ハル）と nao.js（ナオ）、電話の土台は ../phone/story.js にある。見た目の土台は phone.css と mio.css
+import * as HARU from "./scenes.js";
+import * as NAO from "./nao.js";
 import { $, el, btn, svg, I, store } from "../phone/parts.js";
 import { S, phone, scr, T, comp, BASE, VIEWS, G, notify, here, boot, threads, icon, page, again, mark, dayName, wait, chime, appOf, typeIn, ready, open, go, home, closeSheets, bar, scroll, render, list } from "../phone/story.js";
 
-const KEY = "novel:kounin:haru:v1";
+// どちらの電話をひらいているかは SIDEKEY に残す。ナオの電話は、ハルの結末のあとにひらける
+const SIDEKEY = "novel:kounin:side", nao = store(SIDEKEY) === "nao", M = nao ? NAO : HARU, KEY = `novel:kounin:${nao ? "nao" : "haru"}:v1`;
+const { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, ENDS, CALLS, CONTACTS, BEGIN, scenes } = M;
+const swap = side => { store(SIDEKEY, side); location.reload(); };
 const APPS = {
+  list: ["名簿", "#56636e", "<path d='M11 9h18v22H11z' fill='#fff'/><path d='M14 15h12M14 20h12M14 25h8' stroke='#56636e' stroke-width='2.400'/>"],
+  memo: ["引き継ぎ", "#e9d9a8", "<path d='M11 8h18v24H11z' fill='#fffdf4'/><path d='M14 14h12M14 19h12M14 24h12' stroke='#b89a4a' stroke-width='1.800'/><path d='M11 8h18v4H11z' fill='#c9a256'/>"],
   talk: ["メッセージ", "#e0705a", "<path d='M9 14q0-5 5-5h12q5 0 5 5v7q0 5-5 5h-8l-6 5v-5q-3-1-3-5z' fill='#fff'/>"],
   web: ["ブラウザ", "#4b9a92", "<circle cx='20' cy='20' r='11' fill='none' stroke='#fff' stroke-width='2.6'/><path d='M9 20h22M20 9q-7 11 0 22M20 9q7 11 0 22' fill='none' stroke='#fff' stroke-width='2.2'/>"],
   cam: ["カメラ", "#7d8a92", "<path d='M9 15h5l2-4h8l2 4h5v14H9z' fill='#fff'/><circle cx='20' cy='21.5' r='4.5' fill='#7d8a92'/>"],
@@ -17,7 +23,7 @@ const APPS = {
 };
 
 // log は選んだ言葉の記録。もう1台の電話（ナオ）で遊ぶときに、12番の返事として使う。id は後から変えない
-const fresh = () => ({ scene: "noon", day: 2, min: 758, cap: 758, rate: .1, place: "専門学校", trip: null, locked: true, nav: [], notes: [], done: {}, weak: [], wavers: 0, log: [], events: [...EVENTS], hist: [...HIST], web: { q: "", page: null }, form: {}, cam: null, shots: [], money: [...MONEY], apps: ["web", "cam", "map", "cal", "pics", "phone"], acts: [], line: false, bond: 0, exits: [], flags: {}, end: null,
+const fresh = () => ({ scene: "noon", day: 2, min: 758, cap: 758, rate: .1, place: "専門学校", trip: null, locked: true, nav: [], notes: [], done: {}, weak: [], wavers: 0, log: [], events: [...EVENTS], hist: [...HIST], web: { q: "", page: null }, form: {}, cam: null, shots: [], money: [...MONEY], apps: ["web", "cam", "map", "cal", "pics", "phone"], acts: [], line: false, bond: 0, exits: [], flags: {}, end: null, ...structuredClone(BEGIN),
   th: threads(HISTORY) });
 
 
@@ -49,7 +55,11 @@ const call = who => {
   if (S.line && who !== "office" && !shutNow(who)) { S.done["call:" + who] = true; return go({ k: "thread", id }); }
   S.calling = id; go({ k: "thread", id }); CALLS[who](G, shutNow(who)).finally(() => { S.calling = false; });
 };
-VIEWS.phone = () => [bar("電話"), scroll("list", [["mom", "お母さん", "携帯"], ["office", "学校 事務室", "平日 9:00〜17:00"], ["police", "警察の相談", "#9110"], ["emergency", "緊急の通報", "110"]].map(([id, a, b]) => btn("row", a + "に電話", () => call(id), el("span", { class: "tx" }, el("b", {}, a), el("span", {}, b)), svg("<path d='M6 4l3 1 1 4-2 1.500q1.500 3.500 5 5l1.500-2 4 1 .5 3q0 2-3 2Q6 18 4 7q0-2.500 2-3z'/>"))))];
+VIEWS.phone = () => [bar("電話"), scroll("list", CONTACTS.map(([id, a, b]) => btn("row", a + "に電話", () => call(id), el("span", { class: "tx" }, el("b", {}, a), el("span", {}, b)), svg("<path d='M6 4l3 1 1 4-2 1.500q1.500 3.500 5 5l1.500-2 4 1 .5 3q0 2-3 2Q6 18 4 7q0-2.500 2-3z'/>"))))];
+
+// ---- 名簿とメモ ---- ナオの電話だけにある
+VIEWS.list = () => { S.done.list = true; return [bar("名簿"), scroll("list names", el("p", { class: "count" }, S.flags.full ? "すべて表示" : "8番から表示"), NAO.roster(S).map(r => el("section", { class: "nm-row" + (r.off ? " spent" : "") + (r.hot ? " hot" : "") }, el("h2", {}, `${r.no}番`, r.name ? el("span", {}, r.name) : null, el("small", {}, `残り ${r.left}`)), r.f.length ? el("dl", {}, r.f.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))) : null)))]; };
+VIEWS.memo = () => { S.done.memo = true; return [bar("引き継ぎ"), scroll("memo", el("div", { class: "paper" }, NAO.MEMO.map(t => el("p", {}, t)), el("p", { class: "sign" }, NAO.SIGN)))]; };
 
 // ---- アプリを足す、登録する ----
 const LINKS = {
@@ -65,16 +75,20 @@ VIEWS.form = () => {
 };
 
 // ---- 終わり ----
-// 終わったあと。名簿の12番の行、通った出口、実際のこと、相談先
+// 終わったあと。中身は、それぞれの物語の after が [部品の名前, 中身] で決める
+const AFTER = {
+  h: t => el("h2", {}, t), p: t => el("p", {}, t),
+  rows: l => el("section", { class: "roll gone" }, el("dl", {}, l.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))),
+  exits: l => el("ol", { class: "exits" }, l.map(([id, day, text]) => { const took = S.exits.includes(id); return el("li", { class: took ? "took" : "" }, el("b", {}, day), el("span", {}, text), el("small", {}, took ? "ここで降りた" : S.flags["seen:" + id] ? "通りすぎた" : "")); })),
+  qa: l => el("div", { class: "answers" }, l.map(a => el("section", {}, el("h3", {}, a.q, a.mark ? el("small", { class: a.said ? "asked" : "" }, a.mark) : null), a.said ? el("p", { class: "said" }, `「${a.said}」`) : null, el("p", {}, a.truth)))),
+  facts: l => l.map(([t, src, url]) => el("p", { class: "fact" }, t, src ? el("a", { href: url, target: "_blank", rel: "noopener" }, src) : null)),
+  help: h => el("section", { class: "helpbox" }, el("h2", {}, h.title), h.body.map(t => el("p", {}, t))), tiny: t => el("p", { class: "tiny" }, t)
+};
+const back = () => nao ? btn("ask sub", null, () => swap("haru"), "ハルの電話に戻る") : null;
 function after() {
-  const e = ENDS[S.end], rows = [["番号", "12"], ["呼び名", "ハル"], ["紹介", "8番"], ["弱いところ", S.weak.join("、") || "（空欄）"], ["受け取ったもの", S.form.sent ? "学生証、実家の住所、母親の名前" : "なし"], ["メモ", S.flags.alone ? "1人暮らし。まだある" : "（空欄）"], ["迷った回数", S.wavers + "回"], ["約束した3万円", "払わない"], ["残り", "0"]];
-  page(el("div", { class: "aft" }, el("p", { class: "tiny" }, "結末"), el("h1", {}, e.title), e.text.map(t => el("p", { class: "q2" }, t)),
-    el("h2", {}, "もう1台の電話にあった、名簿の12番"), el("section", { class: "roll gone" }, el("dl", {}, rows.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))), el("p", {}, S.exits.includes("refuse") ? "ハルの行は、ほとんど空欄のまま消されました。" : "優しい返事を書いていた人は、ハルの話を、この欄に書き写していました。"),
-    el("h2", {}, "出口は、毎日ありました"), el("ol", { class: "exits" }, EXITS.map(([id, day, text]) => el("li", { class: S.exits.includes(id) ? "took" : "" }, el("b", {}, day), el("span", {}, text), el("small", {}, S.exits.includes(id) ? "ここで降りた" : S.flags["seen:" + id] ? "通りすぎた" : "")))),
-    el("h2", {}, "素朴な疑問の、ほんとうの答え"), el("div", { class: "answers" }, ANSWERS.map(a => { const asked = S.log.some(l => a.ids.includes(l.id)); return el("section", {}, el("h3", {}, a.q, el("small", { class: asked ? "asked" : "" }, asked ? "聞いた" : "聞かなかった")), asked ? el("p", { class: "said" }, `「${a.said}」`) : null, el("p", {}, a.truth)); })),
-    el("h2", {}, FACTS.title), FACTS.body.map(([t, src, url]) => el("p", { class: "fact" }, t, src ? el("a", { href: url, target: "_blank", rel: "noopener" }, src) : null)),
-    el("section", { class: "helpbox" }, el("h2", {}, FACTS.help.title), FACTS.help.body.map(t => el("p", {}, t))), el("p", { class: "tiny" }, FACTS.note),
-    btn("ask", null, again, "もう一度、はじめから")));
+  const e = ENDS[S.end], retry = btn(nao ? "ask" : "ask sub", null, again, "もう一度、はじめから");
+  page(el("div", { class: "aft" }, el("p", { class: "tiny" }, "結末"), el("h1", {}, e.title), e.text.map(t => el("p", { class: "q2" }, t)), M.after(S).map(([k, v]) => AFTER[k](v)),
+    nao ? null : el("section", { class: "other-side" }, el("h2", {}, "もう1台の電話"), el("p", {}, "キノシタと名乗っていた人の5日間を、その人の電話で過ごせます。12番は、あなたがハルとして選んだ言葉を送ってきます。"), btn("ask", null, () => swap("nao"), "もう1台の電話をひらく")), retry, back()));
 }
 
 // ---- 進める ----
@@ -87,13 +101,13 @@ const act = acts => { S.acts = acts; if (!acts.length) { S.notes = S.notes.filte
 
 // 試作（水曜まで）を終えた記録は、木曜から続けられるようにする
 function mend(old) {
-  if (old.over && !old.end) old = old.out ? null : { ...fresh(), ...old, over: false, scene: "thu", flags: { "seen:refuse": true, "seen:start": true, "seen:card": true, "seen:mom": true }, apps: [...old.apps.filter(a => a !== "phone"), "phone"] };
+  if (!nao && old.over && !old.end) old = old.out ? null : { ...fresh(), ...old, over: false, scene: "thu", flags: { "seen:refuse": true, "seen:start": true, "seen:card": true, "seen:mom": true }, apps: [...old.apps.filter(a => a !== "phone"), "phone"] };
   return old && { ...fresh(), ...old, th: { ...fresh().th, ...old.th } };
 }
 boot({
-  KEY, PEOPLE, PAGES, TOWN, INTRO, APPS, cls: "mio kounin", month: [2027, 1], first: "cal", badges: ["talk", "kata"], grid: () => S.apps, dock: ["talk", "pay"], parent: { form: "kata" }, desk: "机の上が写っている", parks: "M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z",
+  KEY, PEOPLE, PAGES, TOWN, INTRO, APPS, cls: "mio kounin", month: [2027, 1], first: "cal", badges: ["talk", "kata"], grid: () => S.apps, dock: M.DOCK ?? ["talk", "pay"], stay: ["map", "list", "memo"], more: back, parent: { form: "kata" }, desk: "机の上が写っている", parks: "M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z",
   fresh, mend, play, after, choose, sent, link: l => LINKS[l.to](), chose: id => S.log.push({ id }),
   // カタライの言葉は、日が変わると消える。電話は、こちらの言葉の候補があるときだけ話せる
   gone: (id, m) => appOf(id) === "kata" && m.day < S.day, notice: id => ({ kata: "メッセージは24時間で消えます", phone: "通話を文字で表示しています" })[appOf(id)], closed: id => appOf(id) === "phone" ? S.th[id].typing ? "通話中" : "" : null,
   now: h => ({ look: "town", site: "みどり野新聞", title: h[0], body: h.slice(1) }), block: b => btn("main", null, () => call(b.call), b.text), extend: { act, bag, stranger, waver }
-}, old => old.scene !== "noon");
+}, old => old.scene !== BEGIN.scene);
