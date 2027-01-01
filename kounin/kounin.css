@@ -11,3 +11,10 @@
 .site ul{padding-left:1.3em;margin:0 0 1em}.site li{margin:.4em 0}
 .roll{background:#f7f7f4;color:#20262c;border-radius:6px;padding:20px 22px;margin:8px 0 40px;font-variant-numeric:tabular-nums}.aft .roll h1{font-size:17px;margin-bottom:10px;letter-spacing:.2em}.roll dl div{display:grid;grid-template-columns:8.5em 1fr;border-top:1px solid #cfd2cc;padding:10px 0;gap:10px}.roll dt{color:#5d666d;font-size:14px}.roll dd{margin:0;font-weight:600}.roll.gone dd{text-decoration:line-through;text-decoration-thickness:2px}
 .kounin .msg img.sent{width:210px;aspect-ratio:1;object-fit:cover}
+.acts{margin-top:10px;display:grid;gap:2px}.eta .main span{color:inherit}
+.kounin .app-phone{--tint:#3d8450}.app-phone .thread{background:#eef3ef}
+.lock.other{z-index:58;background:linear-gradient(165deg,#e9a98f,#c76f7c 55%,#6d4a7a)}.other .l-note{animation:up .4s both}
+.bagged>*{pointer-events:none}.bagged::after{content:"証拠品";position:absolute;inset:0;z-index:57;pointer-events:none;border-radius:inherit;display:grid;align-items:end;justify-items:center;padding-bottom:26px;color:#fff;letter-spacing:.3em;font-weight:700;background:linear-gradient(115deg,#fff0 18%,#ffffff4d 24%,#fff0 31%,#fff0 55%,#ffffff33 61%,#fff0 70%),#9fb4c02e;box-shadow:inset 0 0 0 10px #dfe9ee59}.bagged .l-open{visibility:hidden}
+.aft h2{margin-top:44px}.aft .roll{margin:12px 0 14px}.exits{list-style:none;padding:0;display:grid;gap:8px}.exits li{display:grid;grid-template-columns:3.2em 1fr auto;gap:10px;align-items:baseline;background:#ffffff14;border-radius:12px;padding:12px 16px}.exits small{color:#c3ced4}.exits .took{background:#e9edf3;color:var(--ink)}.exits .took small{color:#2c6f8c;font-weight:700}
+.fact{margin-bottom:16px;line-height:1.85}.fact a{color:#a9d3e4;display:inline-block;margin-left:.4em;font-size:14px;text-underline-offset:4px}.helpbox{background:#f8f9fb;color:var(--ink);border-radius:14px;padding:20px 22px;margin:36px 0 20px}.helpbox h2{margin-top:0}.helpbox p{margin-bottom:10px}
+.pics .in>img:first-child{grid-column:1/-1;width:100%;height:auto;aspect-ratio:auto}

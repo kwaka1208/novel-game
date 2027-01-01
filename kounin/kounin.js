@@ -1,5 +1,5 @@
 // 「後任」の電話の画面。物語の文と流れは scenes.js にあり、ここには持たない。見た目の土台は phone.css と mio.css
-import { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, scenes } from "./scenes.js";
+import { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, ENDS, EXITS, FACTS, CALLS, scenes } from "./scenes.js";
 
 const $ = (s, r = document) => r.querySelector(s), app = $("#app"), BASE = document.body.dataset.story, KEY = "novel:kounin:haru:v1", WEEK = "日月火水木金土";
 const el = (tag, props = {}, ...kids) => {
@@ -24,15 +24,16 @@ const APPS = {
   cal: ["カレンダー", "#fff", "<rect x='9' y='10' width='22' height='21' rx='3' fill='#eef1f3'/><path d='M9 13a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v4H9z' fill='#d8574a'/><g fill='#54636d'><circle cx='15' cy='22' r='1.7'/><circle cx='20' cy='22' r='1.7'/><circle cx='25' cy='22' r='1.7'/><circle cx='15' cy='27' r='1.7'/><circle cx='20' cy='27' r='1.7'/></g>"],
   pay: ["さいふ", "#2f8f83", "<rect x='8' y='12' width='24' height='17' rx='3' fill='#fff'/><path d='M8 17h24' stroke='#2f8f83' stroke-width='3'/><circle cx='26.500' cy='24' r='2.2' fill='#2f8f83'/>"],
   pics: ["写真", "#f4f1ea", "<path d='M8 29l8-10 6 7 4-4 7 7z' fill='#7fa58c'/><circle cx='26' cy='14' r='4' fill='#e7a94b'/>"],
+  phone: ["電話", "#4f9a5f", "<path d='M12 9l5 1 2 6-3 2q2 5 6 7l2-3 6 2 1 5q-1 3-5 3Q11 30 9 14q0-4 3-5z' fill='#fff'/>"],
   kata: ["カタライ", "#1d2733", "<path d='M10 20a10 9 0 1 1 5 8l-5 2 1.500-4.500A9 9 0 0 1 10 20z' fill='none' stroke='#9fd0c8' stroke-width='2.600' stroke-dasharray='4 3'/>"]
 };
 const icon = k => { const s = el("span", { class: "app-ic", style: `background:${APPS[k][1]}`, "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 40 40">${APPS[k][2]}</svg>`; return s; };
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; }, hhmm = m => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
-const dayName = d => `${d > 0 ? `2月${d}` : `1月${31 + d}`}日（${WEEK[((d % 7) + 7) % 7]}）`; // 日は「2月の何日目か」で持つ。1月31日は0になる
+const dayName = d => { const x = new Date(Date.UTC(2027, 1, d)); return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${WEEK[x.getUTCDay()]}）`; }; // 日は「2月の何日目か」で持つ。31日なら3月3日になる
 
 let S, phone, scr, T = 0, last = 0, touched = 0, comp = null, waiters = [], sound = true, playing = false, bannerAt = -1e9;
 // log は選んだ言葉の記録。もう1台の電話（ナオ）で遊ぶときに、12番の返事として使う。id は後から変えない
-const fresh = () => ({ scene: "noon", day: 2, min: 758, cap: 758, rate: .1, place: "専門学校", trip: null, locked: true, nav: [], notes: [], done: {}, weak: [], wavers: 0, log: [], events: [...EVENTS], hist: [...HIST], web: { q: "", page: null }, form: {}, cam: null, shots: [], money: [...MONEY], apps: ["web", "cam", "map", "cal", "pics"],
+const fresh = () => ({ scene: "noon", day: 2, min: 758, cap: 758, rate: .1, place: "専門学校", trip: null, locked: true, nav: [], notes: [], done: {}, weak: [], wavers: 0, log: [], events: [...EVENTS], hist: [...HIST], web: { q: "", page: null }, form: {}, cam: null, shots: [], money: [...MONEY], apps: ["web", "cam", "map", "cal", "pics", "phone"], acts: [], line: false, bond: 0, exits: [], flags: {}, end: null,
   th: Object.fromEntries(Object.entries(HISTORY).map(([k, ms]) => [k, { msgs: ms.map(([day, t, who, text]) => ({ day, min: mins(t), me: who === "me", who, text, read: true })), seen: ms.length, choices: [] }])) });
 const store = (k, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem(k)) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 
@@ -115,7 +116,7 @@ const homeView = () => { const cell = k => { const n = k === "talk" || k === "ka
   return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, S.apps.map(cell)), el("div", { class: "dock" }, ["talk", "pay"].map(cell))]; };
 
 // ---- ロック画面と通知 ----
-const noteRow = n => btn("l-note", null, () => { S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "cal" }); }, icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text)), el("small", {}, n.day === S.day ? hhmm(n.min) : dayName(n.day).slice(-2, -1) + "曜"));
+const noteRow = n => btn("l-note", null, () => { if (S.bag) return; S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "cal" }); }, icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text)), el("small", {}, n.day === S.day ? hhmm(n.min) : dayName(n.day).slice(-2, -1) + "曜"));
 function paintLock() {
   $(".lock", phone)?.remove(); const today = S.events.filter(e => e[0] === S.day && mins(e[1]) >= S.min).slice(0, 2);
   phone.append(el("div", { class: "lock", role: "group", "aria-label": "ロック画面" }, el("div", { class: "l-top" }, el("span", {}, dayName(S.day)), el("b", { class: "js-time" }, hhmm(S.min)), el("span", { class: "place" }, svg(I.pin), el("span", { class: "sr" }, "現在地　"), S.place)),
@@ -133,14 +134,27 @@ function depart(to, path, dep, arr, how) { S.trip = { to, path, dep: mins(dep), 
 function arrive() { const t = S.trip; S.min = S.cap = t.arr; t.done = true; S.place = t.to; paintTime(); notify({ key: "trip", app: "map", title: t.to, text: "到着しました", to: { k: "map" } }); }
 async function trip(to, path, dep, arr, how, secs) { depart(to, path, dep, arr, how); await until(() => here()?.k === "map", 4); at(dep, arr, (mins(arr) - mins(dep)) / secs); await wait(secs); arrive(); await wait(2.2); }
 
+// 人と話しているあいだ。スマホは手の中になく、時刻だけが進む
+async function facedown(mode, time, secs) {
+  comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, mode)); phone.append(n);
+  S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
+}
+// 証拠品の袋に入った電話。触っても開かない
+const bag = on => { phone.classList.toggle("bagged", on); S.bag = on; };
+// 知らないだれかの電話
+async function stranger(day, time, name, lines) {
+  const n = el("div", { class: "lock other", role: "group", "aria-label": "別の電話" }, el("div", { class: "l-top" }, el("span", {}, dayName(day)), el("b", {}, time)), el("div", { class: "l-notes" })); phone.append(n); await wait(3);
+  for (const x of lines) { chime(); $(".l-notes", n).prepend(el("div", { class: "l-note in" }, icon("talk"), el("span", {}, el("b", {}, name), el("span", {}, x)))); await wait(5); }
+}
+
 // ---- アプリ ----
 const face = p => el("span", { class: "face", style: `background:${p.color}`, "aria-hidden": "true" }, p.face);
 const said = m => m.text ?? (m.img ? "写真" : "");
-const list = k => [bar(APPS[k][0]), scroll("list", Object.keys(S.th).filter(id => appOf(id) === k && S.th[id].msgs.length).sort((a, b) => { const x = S.th[a].msgs.at(-1), y = S.th[b].msgs.at(-1); return y.day - x.day || y.min - x.min; }).map(id => { const p = PEOPLE[id], m = S.th[id].msgs.at(-1), n = unread(id); return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, said(m))), el("span", { class: "side" }, el("time", {}, m.day === S.day ? hhmm(m.min) : dayName(m.day).slice(0, -3)), n ? el("i", { class: "badge" }, String(n)) : null)); }))];
+const list = k => [bar(APPS[k][0]), scroll("list", Object.keys(S.th).filter(id => appOf(id) === k && S.th[id].msgs.length).sort((a, b) => { const x = S.th[a].msgs.at(-1), y = S.th[b].msgs.at(-1); return y.day - x.day || y.min - x.min; }).map(id => { const p = PEOPLE[id], m = S.th[id].msgs.at(-1), n = unread(id); if (k === "kata" && m.day < S.day) return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, "メッセージは消えました"))); return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, said(m))), el("span", { class: "side" }, el("time", {}, m.day === S.day ? hhmm(m.min) : dayName(m.day).slice(0, -3)), n ? el("i", { class: "badge" }, String(n)) : null)); }))];
 VIEWS.talk = () => list("talk"); VIEWS.kata = () => list("kata");
 VIEWS.thread = ({ id }) => {
   const p = PEOPLE[id], t = S.th[id], rows = []; let prev;
-  for (const m of t.msgs) {
+  for (const m of t.msgs) { if (appOf(id) === "kata" && m.day < S.day) continue;
     if (prev?.day !== m.day) rows.push(el("p", { class: "day" }, dayName(m.day))); const cont = prev && prev.day === m.day && prev.who === m.who;
     const body = m.img ? el("img", { class: "sent", src: BASE + m.img, alt: m.alt, onload: () => { if (viewing(id)) { const s = $(".scroll", scr); s.scrollTop = s.scrollHeight; } } }) : el("span", { class: "bb" }, m.text);
     rows.push(el("div", { class: "msg" + (m.me ? " me" : "") + (cont ? " cont" : "") }, m.me ? null : face(PEOPLE[m.who]), el("div", { class: "wrap" }, p.group && !m.me && !cont ? el("small", {}, PEOPLE[m.who].name) : null, body, m.link ? btn("main", null, () => LINKS[m.link.to](), m.link.text) : null), el("small", {}, m.me && m.read ? el("span", {}, "既読") : null, hhmm(m.min)))); prev = m;
@@ -149,7 +163,7 @@ VIEWS.thread = ({ id }) => {
   const chips = mine?.busy ? cs.map(c => el("span", { class: "chip wait" }, c.label ?? c.text)) : cs.map(c => btn("chip" + (mine?.c === c ? " on" : ""), null, () => choose(id, c), c.label ?? c.text));
   const box = el("div", { class: "comp" + (mine?.text ? "" : " empty"), role: "textbox", "aria-readonly": "true", "aria-label": "入力欄" }, el("span", {}, mine?.text ?? ""), mine ? el("i", { class: "caret" }) : null);
   chips.forEach((c, i) => c && c.setAttribute("data-f", "c" + i));
-  return [bar(p.name), scroll("thread", appOf(id) === "kata" ? el("p", { class: "day fade" }, "メッセージは24時間で消えます") : null, rows, t.typing ? el("p", { class: "typing", role: "status" }, el("i"), el("i"), el("i"), el("span", { class: "sr" }, "入力中")) : null), p.auto && !cs.length ? el("p", { class: "nosend" }, "このアカウントには返信できません") : el("div", { class: "foot" }, cs.length ? el("div", { class: "picks" }, chips) : null, el("div", { class: "write" }, box, el("button", { type: "button", class: "ib go", "aria-label": "送信", "data-f": "send", disabled: !can, onclick: send }, svg(I.send))))];
+  return [bar(p.name), scroll("thread", appOf(id) === "kata" ? el("p", { class: "day fade" }, "メッセージは24時間で消えます") : appOf(id) === "phone" ? el("p", { class: "day fade" }, "通話を文字で表示しています") : null, rows, t.typing ? el("p", { class: "typing", role: "status" }, el("i"), el("i"), el("i"), el("span", { class: "sr" }, "入力中")) : null), (p.auto || appOf(id) === "phone") && !cs.length ? el("p", { class: "nosend" }, appOf(id) === "phone" ? (t.typing ? "通話中" : "") : "このアカウントには返信できません") : el("div", { class: "foot" }, cs.length ? el("div", { class: "picks" }, chips) : null, el("div", { class: "write" }, box, el("button", { type: "button", class: "ib go", "aria-label": "送信", "data-f": "send", disabled: !can, onclick: send }, svg(I.send))))];
 };
 VIEWS.cal = () => [bar("カレンダー"), scroll("list", [...new Set(S.events.map(e => e[0]))].filter(d => d >= S.day).sort((a, b) => a - b).map(d => el("section", { class: "visit" }, el("h3", {}, dayName(d) + (d === S.day ? "　今日" : "")), S.events.filter(e => e[0] === d).sort((a, b) => mins(a[1]) - mins(b[1])).map(e => el("p", {}, el("time", {}, e[1]), e[2])))))];
 VIEWS.cam = () => {
@@ -164,20 +178,30 @@ const paintTrip = () => $(".me-pin", scr)?.setAttribute("transform", `translate(
 VIEWS.map = () => {
   const t = S.trip, m = el("div", { class: "town-map" }), goal = t?.to ?? S.place;
   m.innerHTML = `<svg viewBox="0 0 390 540" preserveAspectRatio="xMidYMid slice" role="img" aria-label="町の地図"><rect width="390" height="540" fill="#edf0e6"/><path d="M-10 330Q60 310 130 325T260 312 400 330V356Q300 336 200 346T-10 352z" fill="#a9cfe0"/><path d="M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z" fill="#d3e3c1"/><g stroke="#fff" stroke-width="15" fill="none"><path d="M80 0V540M200 0V540M320 0V540M0 110H390M0 250H390M0 390H390M0 470H390"/></g><path d="M0 60L390 30" stroke="#b9bfc4" stroke-width="7" stroke-dasharray="14 6"/>${t ? `<path d="M${t.path.map(p => p.join(" ")).join("L")}" fill="none" stroke="#3b7ea6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${Object.entries(TOWN).map(([n, [x, y, dy = -17]]) => `<g transform="translate(${x} ${y})"><circle r="8" fill="${n === goal ? "#c4523c" : "#5b6b7c"}" stroke="#fff" stroke-width="3"/><text y="${dy}" text-anchor="middle" font-size="15" font-weight="700" fill="#27333a" stroke="#fff" stroke-width="5" paint-order="stroke">${n}</text></g>`).join("")}<g class="me-pin"><circle class="halo" r="22" fill="#2f7fd0" opacity=".25"/><circle r="10" fill="#2f7fd0" stroke="#fff" stroke-width="4"/></g></svg>`;
-  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`))];
+  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`), S.acts.length ? el("div", { class: "acts" }, S.acts.map((a, i) => btn("main" + (i ? " sub2" : ""), null, () => { S.acts = []; S.done[a.id] = true; S.log.push({ id: a.id }); render(); }, a.label))) : null)];
 };
 VIEWS.web = () => {
-  const w = S.web, pg = PAGES.find(p => p.id === w.page); if (pg) S.done["page:" + pg.id] = true;
+  const w = S.web, pg = w.page === "now" ? { id: "now", look: "town", site: "みどり野新聞", title: S.headline[0], body: S.headline.slice(1) } : PAGES.find(p => p.id === w.page); if (pg) S.done["page:" + pg.id] = true;
   const find = async q => { if (!q.trim()) return; document.activeElement?.blur(); w.q = q.trim(); w.asked = w.q; w.page = null; w.focus = false; S.done.searched = true; if (!S.hist.includes(w.q)) S.hist.unshift(w.q); render(); };
   const type = async q => { w.focus = false; for (let i = 1; i <= q.length; i++) { await wait(.07); const n = $(".url input", scr); if (n) n.value = q.slice(0, i); } find(q); };
   const input = el("input", { type: "search", value: w.q, placeholder: "検索", "aria-label": "検索", autocomplete: "off", "data-f": "q", oninput: e => { w.q = e.target.value; }, onfocus: () => { if (!w.focus) { w.focus = true; S.done.history = true; if (!w.page) { const n = $(".scroll", scr); n.replaceWith(VIEWS.web()[1]); } } } });
   const head = el("form", { class: "url", onsubmit: e => { e.preventDefault(); find(input.value); } }, S.web.page ? btn("ib", "戻る", back, svg(I.back)) : svg(I.search), input), body = [];
   if (pg) body.push(site(pg));
   else if (w.focus || !w.asked) { if (w.focus) { body.push(el("h2", { class: "sub" }, "前に調べたこと"), S.hist.map(h => btn("row hist", null, () => type(h), svg(I.clock), el("span", { class: "tx" }, el("span", {}, h))))); } else body.push(el("p", { class: "count" }, "上の欄を押して、調べたいことを書きます。")); }
-  else { const hit = PAGES.filter(p => new RegExp(p.match).test(w.asked)); body.push(el("p", { class: "count" }, hit.length ? `「${w.asked}」の検索結果` : `「${w.asked}」に一致するページは見つかりませんでした。`), hit.map(p => p.care ? el("p", { class: "care" }, p.care) : btn("res", null, () => { w.page = p.id; render(); }, el("small", {}, p.url), el("b", { class: p.old ? "old" : "" }, p.title), el("span", {}, p.desc), p.old ? el("small", {}, "前に見たページ") : null))); }
+  else { const hit = PAGES.filter(p => (!p.from || S.day >= p.from) && new RegExp(p.match).test(w.asked)); body.push(el("p", { class: "count" }, hit.length ? `「${w.asked}」の検索結果` : `「${w.asked}」に一致するページは見つかりませんでした。`), hit.map(p => p.care ? el("p", { class: "care" }, p.care) : btn("res", null, () => { w.page = p.id; render(); }, el("small", {}, p.url), el("b", { class: p.old ? "old" : "" }, p.title), el("span", {}, p.desc), p.old ? el("small", {}, "前に見たページ") : null))); }
   return [head, scroll("list", body)];
 };
-const site = p => el("div", { class: "site " + p.look }, el("div", { class: "mast" }, p.site), el("article", {}, el("h1", {}, p.title), p.body.map(b => typeof b === "string" ? el("p", {}, b) : el("ul", {}, b.map(x => el("li", {}, x))))));
+const site = p => el("div", { class: "site " + p.look }, el("div", { class: "mast" }, p.site), el("article", {}, el("h1", {}, p.title), p.body.map(b => typeof b === "string" ? el("p", {}, b) : b.call ? btn("main", null, () => call(b.call), b.text) : el("ul", {}, b.map(x => el("li", {}, x))))));
+
+// ---- 電話 ---- 話したことは、文字で出る。S.line が立っている場面では物語が受け、それ以外は CALLS の短いやり取りになる
+// 相談の窓口は、平日の日中だけ。時間の外では、物語の場面でも案内の声になる
+const shutNow = who => (who === "police" || who === "office") && (S.day % 7 === 6 || S.day % 7 === 0 || S.min < 540 || S.min >= (who === "office" ? 1020 : 1035));
+const call = who => {
+  const id = who === "mom" ? "momtel" : who; if (S.calling) return go({ k: "thread", id: S.calling }); S.log.push({ id: "call:" + who });
+  if (S.line && who !== "office" && !shutNow(who)) { S.done["call:" + who] = true; return go({ k: "thread", id }); }
+  S.calling = id; go({ k: "thread", id }); CALLS[who](G, shutNow(who)).finally(() => { S.calling = false; });
+};
+VIEWS.phone = () => [bar("電話"), scroll("list", [["mom", "お母さん", "携帯"], ["office", "学校 事務室", "平日 9:00〜17:00"], ["police", "警察の相談", "#9110"], ["emergency", "緊急の通報", "110"]].map(([id, a, b]) => btn("row", a + "に電話", () => call(id), el("span", { class: "tx" }, el("b", {}, a), el("span", {}, b)), svg("<path d='M6 4l3 1 1 4-2 1.500q1.500 3.500 5 5l1.500-2 4 1 .5 3q0 2-3 2Q6 18 4 7q0-2.500 2-3z'/>"))))];
 
 // ---- アプリを足す、登録する ----
 const LINKS = {
@@ -197,24 +221,35 @@ const page = (...k) => { playing = false; phone = scr = null; app.replaceChildre
 function soundBox() { const c = el("input", { type: "checkbox", checked: sound, onchange: e => { sound = e.target.checked; } }); return el("label", { class: "snd" }, c, "通知音を鳴らす"); }
 function intro() { page(el("div", { class: "intro" }, el("h1", {}, INTRO.title), INTRO.body.map(t => el("p", {}, t)), el("ul", { class: "how" }, INTRO.how.map(t => el("li", {}, t))), soundBox(), btn("ask", null, () => { S = fresh(); run(); }, INTRO.button))); }
 function resume(old) { page(el("div", { class: "scene fin" }, el("h1", {}, INTRO.title), el("p", {}, `${dayName(old.day)}まで進んでいます`), soundBox(), btn("ask", null, () => { S = old; run(); }, "続きから"), btn("ask sub", null, () => { store(KEY, null); intro(); }, "はじめから"))); }
-// 試作の終わり。もう1台の電話にある名簿の、12番の行だけを見せる
+// 終わったあと。名簿の12番の行、通った出口、実際のこと、相談先
 function after() {
-  const sent = [S.done.form || S.form.sent ? "学生証、実家の住所、母親の名前" : "なし"], rows = [["番号", "12"], ["呼び名", "ハル"], ["紹介", "8番"], ["弱いところ", S.weak.join("、") || "（まだ）"], ["受け取ったもの", sent], ["迷った回数", S.wavers + "回"], ["残り", S.out ? "0" : "1"]];
-  page(el("div", { class: "aft" }, el("p", { class: "tiny" }, "同じ夜、もう1台の電話"), el("section", { class: "roll" + (S.out ? " gone" : "") }, el("h1", {}, "名簿"), el("dl", {}, rows.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))),
-    el("h2", {}, "試作はここまでです"), el("p", {}, S.out ? "ハルは、ここで降りました。降りたあとの話と、もう1台の電話は、これから作ります。" : "木曜からの3日間と、もう1台の電話は、これから作ります。"), btn("ask", null, () => { store(KEY, null); location.reload(); }, "もう一度、はじめから")));
+  const e = ENDS[S.end], rows = [["番号", "12"], ["呼び名", "ハル"], ["紹介", "8番"], ["弱いところ", S.weak.join("、") || "（空欄）"], ["受け取ったもの", S.form.sent ? "学生証、実家の住所、母親の名前" : "なし"], ["メモ", S.flags.alone ? "1人暮らし。まだある" : "（空欄）"], ["迷った回数", S.wavers + "回"], ["約束した3万円", "払わない"], ["残り", "0"]];
+  page(el("div", { class: "aft" }, el("p", { class: "tiny" }, "結末"), el("h1", {}, e.title), e.text.map(t => el("p", { class: "q2" }, t)),
+    el("h2", {}, "もう1台の電話にあった、名簿の12番"), el("section", { class: "roll gone" }, el("dl", {}, rows.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))), el("p", {}, S.exits.includes("refuse") ? "ハルの行は、ほとんど空欄のまま消されました。" : "優しい返事を書いていた人は、ハルの話を、この欄に書き写していました。"),
+    el("h2", {}, "出口は、毎日ありました"), el("ol", { class: "exits" }, EXITS.map(([id, day, text]) => el("li", { class: S.exits.includes(id) ? "took" : "" }, el("b", {}, day), el("span", {}, text), el("small", {}, S.exits.includes(id) ? "ここで降りた" : S.flags["seen:" + id] ? "通りすぎた" : "")))),
+    el("h2", {}, FACTS.title), FACTS.body.map(([t, src, url]) => el("p", { class: "fact" }, t, src ? el("a", { href: url, target: "_blank", rel: "noopener" }, src) : null)),
+    el("section", { class: "helpbox" }, el("h2", {}, FACTS.help.title), FACTS.help.body.map(t => el("p", {}, t))), el("p", { class: "tiny" }, FACTS.note),
+    btn("ask", null, () => { store(KEY, null); location.reload(); }, "もう一度、はじめから")));
 }
-const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, offer, shut, sleep, trip, viewing, render: () => render(), waver, now: () => T, lock: () => { S.locked = true; paintLock(); },
+const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, offer, shut, sleep, trip, depart, arrive, facedown, bag, stranger, viewing, seeing: k => here()?.k === k && !covered(), render: () => render(), waver, now: () => T, lock: () => { S.locked = true; paintLock(); },
   // 言葉を並べて、どれかが送られるのを待つ。送られた言葉の id を返す
-  reply: async (id, cs, idle, nudges) => { S.th[id].from = T; offer(id, cs); await need(() => cs.some(c => S.done[c.id]), idle, nudges); return cs.find(c => S.done[c.id]).id; } };
+  reply: async (id, cs, idle, nudges) => { S.th[id].from = T; offer(id, cs); await need(() => cs.some(c => S.done[c.id]), idle, nudges); return cs.find(c => S.done[c.id]).id; },
+  // いくつかの会話や電話のうち、先に起きたものの id を返す。どれも起きなければ待ち続ける
+  race: async (ids, idle, nudges) => { const hit = () => ids.find(i => S.done[i]); await need(hit, idle, nudges); return hit(); },
+  act: acts => { S.acts = acts; if (!acts.length) { S.notes = S.notes.filter(n => n.key !== "act"); if (here()?.k === "map") render(); return; } for (const a of acts) S.done[a.id] = false; if (here()?.k === "map") render(); else notify({ key: "act", app: "map", title: S.place, text: acts.map(a => a.label).join("／"), to: { k: "map" } }); } };
 async function run() {
   scr = el("section", { class: "screen home", "aria-label": "電話の画面" });
   phone = el("div", { class: "phone mio kounin" }, btn("status", "通知を開く", () => S.locked || shade(), el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"), svg("<rect x='2' y='8' width='17' height='9' rx='2.5'/><path d='M22 11v3'/><path d='M5 12.500h6' stroke-width='4'/>"))), scr,
     el("nav", { class: "keysbar", "aria-label": "電話の操作" }, btn("", "戻る", back, svg(I.back)), btn("", "ホーム", home, svg(I.home)), btn("", "通知", shade, svg(I.bell))), btn("banner", null, null));
   for (const e of ["pointerdown", "keydown", "wheel", "touchmove"]) phone.addEventListener(e, () => { touched = T; }, { passive: true });
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); fit(); paintLock(); last = performance.now(); playing = true; play(() => {});
-  while (S.scene) { S.done = {}; S.form.now = null; store(KEY, S); touched = T; S.scene = await scenes[S.scene](G); }
+  while (S.scene) { S.done = {}; S.form.now = null; S.calling = false; S.line = false; S.acts = []; bag(!!S.bag); store(KEY, S); touched = T; S.scene = await scenes[S.scene](G); }
   S.over = true; store(KEY, S); after();
 }
 function fit() { const h = visualViewport?.height ?? innerHeight; document.documentElement.style.setProperty("--vh", h + "px"); if (!phone) return; phone.style.zoom = innerWidth > 560 ? Math.min(1, (h - 32) / 844) : ""; }
 addEventListener("resize", fit); visualViewport?.addEventListener("resize", fit);
-fit(); const old = store(KEY); if (old?.over) { S = old; after(); } else if (old && old.scene !== "noon") resume(old); else intro();
+fit(); let old = store(KEY);
+// 試作（水曜まで）を終えた記録は、木曜から続けられるようにする
+if (old?.over && !old.end) old = old.out ? null : { ...fresh(), ...old, over: false, scene: "thu", apps: [...old.apps.filter(a => a !== "phone"), "phone"] };
+if (old) old = { ...fresh(), ...old, th: { ...fresh().th, ...old.th } };
+if (old?.over) { S = old; after(); } else if (old && old.scene !== "noon") resume(old); else intro();
