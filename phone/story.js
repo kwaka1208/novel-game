@@ -4,7 +4,7 @@ import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover } from "./pa
 
 const app = $("#app"), BASE = document.body.dataset.story, WEEK = "日月火水木金土";
 // 作品の設定。KEY 記録の名前、cls 見た目の名前、month [年, 月（0から）]、PEOPLE、PAGES、TOWN、INTRO、APPS、grid() と dock と badges ホームのアプリ、first 行き先のない通知が開くアプリ、
-// fresh() 新しい記録、play(G) 場面を順に進める、choose(id, c) 言葉を選んだとき、link(l) 会話の中のボタン。S.watch は [名前, ようす]。地図で、自分ではなくほかの人の点を見ているとき。ほかは任意
+// fresh() 新しい記録、play(G) 場面を順に進める、choose(id, c) 言葉を選んだとき、link(l) 会話の中のボタン。hold は、読み終えるまで次の日や場面へ進めない印。S.watch は [名前, ようす]。地図で、自分ではなくほかの人の点を見ているとき。ほかは任意
 let C, S, phone, scr, T = 0, last = 0, touched = 0, start = 0, comp = null, waiters = [], sound = true, playing = false, bannerAt = -1e9;
 const icon = k => tile(C.APPS[k]);
 const dayName = d => { const x = new Date(Date.UTC(...C.month, d)); return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${WEEK[x.getUTCDay()]}）`; }; // 日は「その月の何日目か」で持つ
@@ -48,11 +48,13 @@ function notify(n) {
 function clearNotes(v) { S.notes = S.notes.filter(n => !(n.to && n.to.k === v.k && n.to.id === v.id)); }
 function say(id, text, who = id, more = {}) {
   const t = S.th[id], see = viewing(id); t.msgs.forEach(m => { m.read = true; }); t.msgs.push({ day: S.day, min: S.min, who, text, ...more }); t.typing = false;
-  if (see) { t.seen = t.msgs.length; buzz(20); render("end"); } else notify({ app: appOf(id), title: C.PEOPLE[id].name, text: (C.PEOPLE[id].group ? C.PEOPLE[who].name + "：" : "") + (text ?? said(more) + "を送信しました"), to: { k: "thread", id } });
+  if (see) { t.seen = t.msgs.length; buzz(20); render("end"); } else notify({ app: appOf(id), title: C.PEOPLE[id].name, text: (C.PEOPLE[id].group ? C.PEOPLE[who].name + "：" : "") + (text ?? (more.cut ? said(more) : said(more) + "を送信しました")), to: { k: "thread", id } });
 }
 // 相手が読んで（既読がついて）から、入力中になる
 async function type(id, gap = .7) { const t = S.th[id]; if (t.msgs.some(m => m.me && !m.read)) { t.msgs.forEach(m => { m.read = true; }); if (viewing(id)) render("end"); } await wait(Math.max(gap, .7)); t.typing = true; if (viewing(id)) render("end"); }
-// 何か書きかけて、やめる
+// 送った言葉を、相手が取り消す。「送信が取り消されました」の跡が残るので、あとから見てもわかる
+async function retract(id, secs) { await type(id); await wait(secs); say(id, null, id, { cut: true }); }
+// 何か書きかけて、やめる。見ていなくても話が通じる場面でだけ使う
 async function hesitate(id, secs) { await type(id); await wait(secs); S.th[id].typing = false; if (viewing(id)) render("end"); }
 async function talk(id, lines) { for (const [s, text, who, more] of lines) { if (s > 1.5 && !C.PEOPLE[id].group && !C.PEOPLE[id].auto) { await wait(s * .2); await type(id, s * .2); await wait(s * .6); } else await wait(s); say(id, text, who, more); } }
 const offer = (id, choices) => { S.th[id].choices = choices; if (viewing(id)) render("end"); };
@@ -106,9 +108,12 @@ function banner(n) { const b = $(".banner", phone); b.replaceChildren(icon(n.app
 function shade() { closeSheets(); const n = el("div", { class: "sheet top notes", role: "dialog", "aria-label": "通知", onclick: e => e.target === n && n.remove() }, el("div", { class: "panel" }, el("header", {}, el("h2", {}, "通知"), btn("ib", "閉じる", () => n.remove(), svg(I.close))), el("div", { class: "body" }, S.notes.length ? S.notes.map(noteRow) : el("p", { class: "note" }, "通知はありません")))); phone.append(n); }
 // 主人公の胸のうち。次に電話を見るとき（ロック画面）か、伏せているあいだに、1度だけ出る
 const think = text => { S.mind = text; }, mind = () => S.mind ? el("p", { class: "mind" }, S.mind) : null;
+// まだ読んでいない言葉やニュース、見ていない胸のうちがあるあいだは、次へ進めない（C.hold の作品だけ）。その瞬間に画面を見ていなくても、話がわかるようにするため
+const missed = () => C.hold && !S.bag && (S.locked && !!S.shown || S.notes.some(n => n.key === "news") || Object.values(S.th).some(t => t.msgs.slice(t.seen).some(m => !m.me)));
+async function caught() { if (!missed()) return; const again = () => { chime(); if (!S.locked && S.notes[0]) banner(S.notes[0]); }; await need(() => !missed(), 25, [again, again, again]); await wait(2.5); }
 async function sleep(day, time, cap = time, place = S.place) {
-  comp = null; const n = el("div", { class: "off" }); phone.append(n); $(".banner", phone).classList.remove("on"); closeSheets(); await wait(1.1);
-  S.day = day; S.place = place; S.trip = S.watch = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); S.shown = S.mind; S.mind = null; paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
+  await caught(); comp = null; const n = el("div", { class: "off" }); phone.append(n); $(".banner", phone).classList.remove("on"); closeSheets(); await wait(1.1);
+  S.day = day; S.place = place; S.trip = S.watch = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); S.shown = S.mind ?? (S.bag ? S.shown : null); S.mind = null; paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
 }
 // 移動。地図の現在地は、時計の進みに合わせて動く
 function depart(to, path, dep, arr, how) { S.trip = { to, path, dep: mins(dep), arr: mins(arr), how }; at(dep, arr); notify({ key: "trip", app: "map", title: `${to}へ移動中`, text: `到着予定 ${arr}　${how}`, to: { k: "map" } }); }
@@ -117,8 +122,8 @@ async function trip(to, path, dep, arr, how, secs) { depart(to, path, dep, arr, 
 
 // 人と話しているあいだ。スマホは手の中になく、時刻だけが進む
 async function facedown(mode, time, secs) {
-  comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, C.down?.(mode) ?? mode), mind()); phone.append(n); S.mind = S.shown = null;
-  S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
+  await caught(); const told = C.hold && !!S.mind; comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, C.down?.(mode) ?? mode), mind()); phone.append(n); S.mind = S.shown = null;
+  S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; if (told) { let go = false; n.append(btn("l-open", null, () => { go = true; }, "電話を見る")); await hold(() => go || undefined); } S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
 }
 // ---- アプリ ----
 const said = m => m.cut ? "送信が取り消されました" : m.text ?? (m.img ? "写真" : "スタンプ");
@@ -173,7 +178,7 @@ function resume(old) { page(el("div", { class: "scene fin" }, el("h1", {}, C.INT
 // 場面に渡す道具。作品は extend で足す
 // 送った言葉を、だれかが取り消す
 const undo = id => { const m = S.th[id].msgs.findLast(x => x.me); if (m) { m.cut = true; if (viewing(id)) render("end"); } };
-const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, hesitate, think, offer, shut, undo, sleep, trip, depart, arrive, facedown, viewing, open, seeing: k => here()?.k === k && !covered(), render: () => render(), now: () => T, lock: () => { S.locked = true; paintLock(); },
+const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, hesitate, retract, caught, think, offer, shut, undo, sleep, trip, depart, arrive, facedown, viewing, open, seeing: k => here()?.k === k && !covered(), render: () => render(), now: () => T, lock: () => { S.locked = true; paintLock(); },
   // 言葉を並べて、どれかが送られるのを待つ。送られた言葉の id を返す
   reply: async (id, cs, idle, nudges) => { S.th[id].from = T; offer(id, cs); await need(() => cs.some(c => S.done[c.id]), idle, nudges); return cs.find(c => S.done[c.id]).id; },
   // いくつかの会話や電話のうち、先に起きたものの id を返す。どれも起きなければ待ち続ける

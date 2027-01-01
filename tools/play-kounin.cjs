@@ -37,6 +37,7 @@ const MODES = {
   const visit = async () => { const k = ["カタライ", "メッセージ"][used.v = (used.v ?? 0) + 1 & 1]; await tap(".keysbar button >> nth=1"); await tap(`.cell[aria-label^="${k}"]`); if (await has(".row")) await tap(`.row >> nth=${(used.w = (used.w ?? 0) + 1) >> 1 & 1}`); };
   const used = {}, scene = () => p.evaluate(() => JSON.parse(localStorage.getItem("novel:kounin:haru:v1"))?.scene);
   const began = Date.now(); while (t < 3000 && Date.now() - began < 108000 && !await has(".aft")) {
+    if (await has(".off.down .l-open")) { await shot("down"); await tap(".off.down .l-open"); continue; }
     if (await has(".off,.flash,.bagged,.lock.other")) { const k = await has(".bagged") ? "bag" : await has(".off.down") ? "down" : ""; if (k && !(used[k + t / 8 | 0]++)) { used[k + (t / 8 | 0)] = 1; await shot(k); } await run(2); continue; }
     if (await has(".sheet .main")) { await shot("sheet"); await tap(".sheet .main"); continue; }
     const sc = await scene(), chips = await has(".picks button.chip") ? await p.locator(".picks button.chip").allInnerTexts() : []; if (trail.at(-1) !== sc) { trail.push(sc); if (sc === "thu" && mode === "believe") fs.writeFileSync(at, await p.evaluate(k => localStorage.getItem(k), KEY)); }

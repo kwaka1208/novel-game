@@ -94,7 +94,7 @@ function after() {
 // ---- 進める ----
 async function play(g) {
   while (S.scene) { S.form.now = null; S.calling = false; S.line = false; S.acts = []; bag(!!S.bag); mark(); S.scene = await scenes[S.scene](g); }
-  S.over = true; store(KEY, S); after();
+  await g.caught(); S.over = true; store(KEY, S); after();
 }
 // 地図のボタンを出す。空なら片づける
 const act = acts => { S.acts = acts; if (!acts.length) { S.notes = S.notes.filter(n => n.key !== "act"); if (here()?.k === "map") render(); return; } for (const a of acts) S.done[a.id] = false; if (here()?.k === "map") render(); else notify({ key: "act", app: "map", title: S.place, text: acts.map(a => a.label).join("／"), to: { k: "map" } }); };
@@ -105,7 +105,7 @@ function mend(old) {
   return old && { ...fresh(), ...old, th: { ...fresh().th, ...old.th } };
 }
 boot({
-  KEY, PEOPLE, PAGES, TOWN, INTRO, APPS, cls: "mio kounin", month: [2027, 1], first: "cal", badges: ["talk", "kata"], grid: () => S.apps, dock: M.DOCK ?? ["talk", "pay"], stay: ["map", "list", "memo"], more: back, parent: { form: "kata" }, desk: "机の上が写っている", parks: "M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z",
+  KEY, PEOPLE, PAGES, TOWN, INTRO, APPS, cls: "mio kounin", month: [2027, 1], first: "cal", badges: ["talk", "kata"], grid: () => S.apps, dock: M.DOCK ?? ["talk", "pay"], stay: ["map", "list", "memo"], more: back, hold: true, parent: { form: "kata" }, desk: "机の上が写っている", parks: "M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z",
   fresh, mend, play, after, choose, sent, link: l => LINKS[l.to](), chose: id => S.log.push({ id }),
   // カタライの言葉は、日が変わると消える。電話は、こちらの言葉の候補があるときだけ話せる
   gone: (id, m) => appOf(id) === "kata" && m.day < S.day, notice: id => ({ kata: "メッセージは24時間で消えます", phone: "通話を文字で表示しています" })[appOf(id)], closed: id => appOf(id) === "phone" ? S.th[id].typing ? "通話中" : "" : null,
