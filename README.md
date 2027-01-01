@@ -83,3 +83,13 @@ python3 -m http.server 8000
 - 外での出来事は、`trip`（地図の現在地が動いて着く）、`depart` と `arrive`（ほかのことをしながら移動する）、`facedown`（人と話しているあいだの伏せた画面）で見せる。場所は `TOWN`、いまいる場所は `sleep` の4つ目に書く。母とのメッセージは、ミオが家の外にいるときだけにする。
 - 選ぶ言葉は `offer` で出す。`text` は送れる文、`stall` は途中で止まって消える文、`block` は予定が割りこむもの、`words` は言葉の候補に切り替えるもの。
 - 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-mio.cjs talk`、`fine`、`idle` で3つの結末まで通して確かめる（Playwright が要る）。画面の写しは `dist/mio-shots/` に入る。
+
+## 体験ノベル「後任」（試作）
+
+- 先輩の代わりに単発のバイトを引き受けたハルになって、ハルのスマートフォンを使う。`kounin/index.html` が入口。いまあるのは火曜と水曜だけ。試作のあいだは、トップページにも `stories/index.json` にも載せず、`noindex` を付けてある。
+- 物語の全体は `stories/kounin/STORY.md`（真相と結末を含む）。筋を変えるときは、先にここを直す。
+- `kounin/scenes.js` が物語の文と流れ、`kounin/kounin.js` が画面の部品、`kounin/kounin.css` が見た目（土台は `phone/phone.css` と `mio/mio.css`）。場面は名前で分け、次の場面の名前を返す。
+- 返事をするまで、物語は先へ進まない。返事をしないことを「はい」とはみなさない。
+- 選んだ言葉は `log` に残る。もう1台の電話（運営側のナオ）で遊ぶときの、相手の返事に使うため、言葉の id は後から変えない。送る前の選び直しと長い間は `waver` として数える。
+- 遊ぶ人が自由に文を書く欄は置かない（検索を除く）。勧誘や脅しにそのまま使える文や手順は、物語にも書かない。
+- 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-kounin.cjs` の `yes` `no` `quit` `tell` `late` を通す（Playwright が要る）。画面の写しは `dist/kounin-shots/` に入る。
