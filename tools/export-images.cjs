@@ -1,4 +1,4 @@
-// OGP画像とアイコンを、元のSVGから書き出す。使い方: node tools/export-images.cjs [mio]（mio を付けると mio/og.png だけを書き出す）
+// OGP画像とアイコンを、元のSVGから書き出す。使い方: node tools/export-images.cjs [mio|kounin]（名前を付けると、その作品の og.png だけを書き出す）
 // Playwright と、書体（Shippori Mincho、Zen Kaku Gothic New）が入った環境で動かす。
 const { chromium } = require("playwright"), { readFileSync, writeFileSync } = require("node:fs"), { join } = require("node:path");
 const at = f => join(__dirname, "..", f);
@@ -10,7 +10,9 @@ const at = f => join(__dirname, "..", f);
     await p.setContent(`<style>*{margin:0}svg{display:block;width:${w}px;height:${h}px}</style>${s}`); await p.evaluate(() => document.fonts.ready);
     return p.screenshot({ omitBackground: true });
   };
-  writeFileSync(at("mio/og.png"), await shot("design/og-mio.svg", 1200, 630)); if (process.argv[2] === "mio") return b.close();
+  const one = process.argv[2];
+  for (const id of ["mio", "kounin"]) if (!one || one === id) writeFileSync(at(`${id}/og.png`), await shot(`design/og-${id}.svg`, 1200, 630));
+  if (one) return b.close();
   writeFileSync(at("og-top.png"), await shot("design/og-top.svg", 1200, 630));
   writeFileSync(at("og.png"), await shot("design/og.svg", 1200, 630));
   writeFileSync(at("daitaiki/og.png"), await shot("design/og-daitaiki.svg", 1200, 630));
