@@ -38,3 +38,11 @@ export function uncover(sel, repaint) {
   let root = null; const o = new MutationObserver(ms => { if (root?.isConnected && ms.some(m => [...m.removedNodes].some(n => n.matches?.(sel))) && !$(sel, root)) repaint(); });
   return node => { o.disconnect(); root = node; o.observe(node, { childList: true }); };
 }
+// ---- 振動 ----
+// 震えるのは、対応しているブラウザで、ページを一度でも押したあとだけ。iPhone と Firefox には、ページから震わせる方法がない
+export const buzz = p => { try { navigator.vibrate?.(p); } catch { /* 震えなくても遊べる */ } };
+// 通知が届いた合図。電話を2回震わせ、震えない機器でも気づけるように、画面も同じ間合いで小さく揺らす
+export function shudder(phone) {
+  buzz([180, 110, 180]); if (!phone) return;
+  phone.classList.remove("buzz"); void phone.offsetWidth; phone.classList.add("buzz"); phone.onanimationend = e => { if (e.target === phone) phone.classList.remove("buzz"); };
+}

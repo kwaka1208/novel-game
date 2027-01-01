@@ -6,7 +6,6 @@
 .mio .app-ic{flex:none}.mio :is(.l-note,.banner) .app-ic{width:38px;height:38px;border-radius:10px;box-shadow:none}.mio :is(.l-note,.banner) .app-ic svg{width:31px;height:31px}
 .l-note{width:100%}.wid{display:grid;gap:8px}.wid p{background:#ffffff24;border-radius:16px;padding:9px 15px;display:grid;line-height:1.5}.wid small{font-size:12.5px;opacity:.9}.wid span{font-weight:600}
 .mio .l-open{background:#22323bb8}
-.phone.buzz{animation:bz .4s}@keyframes bz{20%,60%{transform:translateX(-3px)}40%,80%{transform:translateX(3px)}}
 .off,.cover,.alarm{position:absolute;inset:12px;border-radius:34px}
 .off{background:#05080a;z-index:60;animation:fadein .5s}.off.bye,.cover.bye{opacity:0;transition:opacity .35s}@keyframes fadein{from{opacity:0}}
 .alarm{z-index:55;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px;text-align:center;overflow:hidden}.alarm::before{content:"";position:absolute;inset:0;background:#142027b0}.alarm>*{position:relative}
