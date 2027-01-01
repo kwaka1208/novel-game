@@ -20,7 +20,7 @@ export const PEOPLE = {
   yui: { name: "ユイ", face: "ユ", color: "#d8657c" }, saki: { name: "サキ", face: "サ", color: "#4b8fb0" }, hana: { name: "ハナ", face: "ハ", color: "#8a76b8" }, riko: { name: "リコ", face: "リ", color: "#4d9a78" },
   taku: { name: "たくみ", face: "た", color: "#7a8694" }, nana: { name: "なな", face: "な", color: "#c2844f" }, ino: { name: "いの", face: "い", color: "#5d7fb5" },
   gakudo: { name: "学童クラブ", face: "学", color: "#e08a3c" }, city: { name: "市役所 順番のお知らせ", face: "市", color: "#5b7488", auto: true },
-  sato: { name: "佐藤先生（担任）", face: "佐", color: "#3b7ea6", school: true }, nurse: { name: "山口先生（保健室）", face: "山", color: "#5a9c8d", school: true }, guide: { name: "学校からのお知らせ", face: "校", color: "#56636e", school: true, auto: true }
+  sato: { name: "佐藤先生（担任）", face: "佐", color: "#3b7ea6", app: "school" }, nurse: { name: "山口先生（保健室）", face: "山", color: "#5a9c8d", app: "school" }, guide: { name: "学校からのお知らせ", face: "校", color: "#56636e", app: "school", auto: true }
 };
 // これまでのやり取り。[日, 時刻, だれ, 文]
 export const HISTORY = {

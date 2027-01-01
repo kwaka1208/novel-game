@@ -4,20 +4,8 @@ import { connectAI, failure, onClaude } from "../ai.js";
 // ページから送れる先を絞る。APIキーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
-const $ = (s, r = document) => r.querySelector(s), app = $("#app"), BASE = document.body.dataset.story;
-const el = (tag, props = {}, ...kids) => {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) if (v != null && v !== false) {
-    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k in n && k !== "list" && k !== "form") n[k] = v; else n.setAttribute(k, v);
-  }
-  n.append(...kids.flat(3).filter(k => k != null && k !== false)); return n;
-};
-const btn = (cls, label, onclick, ...kids) => el("button", { type: "button", class: cls, "aria-label": label, onclick }, ...kids);
-const svg = (d, box = 24) => { const s = el("span", { class: "ic", "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 ${box} ${box}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return s; };
-const I = {
-  back: "<path d='M15 5l-7 7 7 7'/>", home: "<circle cx='12' cy='12' r='7'/>", recent: "<rect x='6' y='6' width='12' height='12' rx='2.5'/>", plus: "<path d='M12 5v14M5 12h14'/>", send: "<path d='M12 19V5M6 11l6-6 6 6'/>",
-  search: "<circle cx='11' cy='11' r='6'/><path d='M16 16l4 4'/>", close: "<path d='M6 6l12 12M18 6L6 18'/>", cam: "<path d='M4 8h4l2-3h4l2 3h4v11H4z'/><circle cx='12' cy='13' r='3.5'/>", next: "<path d='M9 5l7 7-7 7'/>"
-};
+import { $, el, btn, svg, I, tile, uncover } from "./parts.js";
+const app = $("#app"), BASE = document.body.dataset.story;
 const APPS = {
   talk: ["メッセージ", "#3f9d6b", "<path d='M9 14q0-5 5-5h12q5 0 5 5v7q0 5-5 5h-8l-6 5v-5q-3-1-3-5z' fill='#fff'/>"],
   tel: ["電話", "#2f8f83", "<path d='M12 10l5-1 3 6-3 3q2 4 6 6l3-3 6 3-1 5q-2 2-6 1Q13 27 11 15q-1-4 1-5z' fill='#fff'/>"],
@@ -32,7 +20,7 @@ const APPS = {
   set: ["設定", "#8b929c", "<circle cx='20' cy='20' r='8' fill='none' stroke='#fff' stroke-width='4.5'/><path d='M20 8v5M20 27v5M8 20h5M27 20h5M11.5 11.500l3.5 3.500M25 25l3.5 3.500M28.5 11.500L25 15M15 25l-3.5 3.5' stroke='#fff' stroke-width='3'/>"]
 };
 const DOCK = ["tel", "talk", "web", "photo"], GRID = ["map", "wallet", "shop", "health", "memo", "nagi", "set"];
-const appIcon = k => { const s = el("span", { class: "app-ic", style: `background:${APPS[k][1]}`, "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 40 40">${APPS[k][2]}</svg>`; return s; };
+const appIcon = k => tile(APPS[k]);
 
 let story, S, H = {}, ai = null, drafts = {}, now0 = 0, scr = null, phone = null, link = null, told = false, saveOff = false;
 const KEY = () => `novel:${story.id}:v1`;
@@ -137,7 +125,7 @@ function back() {
 }
 function home() { keep(); closeAll(); S.app = null; render(); }
 // 操作の一覧などで隠れているあいだに届いた言葉を、隠すものがなくなったときに会話へ足す
-const unhide = new MutationObserver(ms => { if (!phone || !ms.some(m => [...m.removedNodes].some(n => n.matches?.(".sheet,.recents"))) || S.locked || overlay() || here()?.k !== "thread") return; const end = nearEnd(); S.seen[here().id] = now(); paintThread(); if (end) toEnd(); });
+const watch = uncover(".sheet,.recents", () => { if (S.locked || here()?.k !== "thread") return; const end = nearEnd(); S.seen[here().id] = now(); paintThread(); if (end) toEnd(); });
 const closeAll = () => phone.querySelectorAll(".sheet,.recents").forEach(n => n.remove());
 
 const bar = (title, ...right) => el("header", { class: "bar" }, S.nav[S.app].length > 1 ? btn("ib", "戻る", back, svg(I.back)) : null, el("h1", {}, title), right);
@@ -452,7 +440,7 @@ function boot() {
   phone = el("div", { class: "phone" }, btn("status", "操作の一覧を開く", control, el("b", { class: "js-time" }, R.hhmm(now())), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"), svg("<rect x='2' y='8' width='17' height='9' rx='2.5'/><path d='M22 11v3'/><path d='M5 12.500h8' stroke-width='4'/>"))), scr,
     el("nav", { class: "keysbar", "aria-label": "電話の操作" }, btn("", "戻る", back, svg(I.back)), btn("", "ホーム", () => { if (!S.locked) home(); }, svg(I.home)), btn("", "使っていたアプリ", recents, svg(I.recent))),
     btn("banner", null, null), el("div", { class: "toast", role: "status" }));
-  unhide.disconnect(); unhide.observe(phone, { childList: true });
+  watch(phone);
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); render(); if (S.locked) lockView(); fit(); pump();
 }
 // パソコンでは、机に置いた1台として見せる。画面が低いときは、全体を縮める
