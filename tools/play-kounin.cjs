@@ -2,6 +2,8 @@
 // fast を付けると、途中の画面の写しを撮らない。木曜より後の名前は、believe が残した木曜の初めの記録があれば、そこから始める
 //先に python3 -m http.server 8123 を動かしておく
 const { chromium } = require("playwright");
+// だれかに話すための言葉。決めた相手がいるときだけ選ぶ
+const SPEAK = /^お母さん|^ミナト、|^食べてない|^自分で、|^いっしょに、|^……うん/;
 const TELL = "^学費のこと|^金曜までに|^先輩の代わり|^わからない", BOND = "^服飾です|^キノシタさんも";
 // end は着くはずの結末。say は場面ごとに選ぶ言葉（* はすべての場面）、act は地図のボタン、call は電話をかける場面と相手
 const MODES = {
@@ -11,9 +13,9 @@ const MODES = {
   late: { end: "station", say: { regist: TELL } },
   asks: { end: "quiet", say: { noon: "か？$", hello: "か？$", photo: "か？$", regist: "か？$|^やっぱり、やめ|^すみません。やめ" }, leaveForm: true },
   early: { end: "station", say: { night: "^まだ聞けてない|^行く前に|^会社の名前を|行くのをやめます$|^行きません" } },
-  door: { end: "station", act: "^帰る" }, doorcall: { end: "station", call: ["thu", "警察の相談"] }, doormom: { end: "station", call: ["thu", "お母さん"] },
-  thursday: { end: "oil", say: { thunight: "^学費のこと" } }, friday: { end: "oil", say: { threat: "^やめます|^学費のこと" } }, mina: { end: "oil", say: { threat: "^やめます|^ミナト、" } }, police: { end: "oil", say: { threat: "^やめます" }, call: ["threat", "警察の相談"] },
-  saturday: { end: "oil", say: { sat: "^学費のこと" } }, away: { end: "oil", say: { sat: "^おとといの|^1人で|^ミナト、" }, act: "^駅前|^乗らず", nobond: true },
+  door: { end: "station", act: "^帰る" }, stay: { end: "station", act: "^行くのを" }, back: { end: "station", say: { thu: "^聞いていた話" } }, keep: { end: "oil", call: ["tea", "お母さん"] }, doorcall: { end: "station", call: ["thu", "警察の相談"] }, doormom: { end: "station", call: ["thu", "お母さん"] },
+  thursday: { end: "oil", say: { thunight: "^お母さんに話|^食べてない" } }, thumina: { end: "oil", say: { thunight: "^いっしょに、警察" } }, thutel: { end: "oil", say: { thunight: "^自分で、" }, call: ["thunight", "緊急"] }, news: { end: "oil", say: { fri: "^……うん" } }, newstel: { end: "oil", call: ["fri", "警察の相談"] }, friday: { end: "oil", say: { threat: "^やめます|^お母さん、" } }, mina: { end: "oil", say: { threat: "^やめます|^ミナト、" } }, police: { end: "oil", say: { threat: "^やめます" }, call: ["threat", "警察の相談"] },
+  saturday: { end: "oil", say: { sat: "^お母さん、" } }, away: { end: "oil", say: { sat: "^おとといの|^1人で|^ミナト、" }, act: "^駅前|^乗らず", nobond: true },
   believe: { end: "believed", act: "^駅前|^乗らず" }, unread: { end: "unread", act: "^駅前|^車に" }, thirteen: { end: "thirteen", act: "^駅前|^車に", nobond: true }
 };
 (async () => {
@@ -21,6 +23,8 @@ const MODES = {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: +(process.argv[3] || 390), height: +(process.argv[4] || 760) } }), errs = [];
   p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
   const X = 40; // 何倍の速さで進めるか
+  // 既読がつく前に「入力中」が出たら、エラーとして残す
+  await p.addInitScript(() => new MutationObserver(() => { const t = document.querySelector(".thread .typing:not([hidden])"), m = [...document.querySelectorAll(".thread .msg.me")].at(-1); if (t && m && !/既読/.test(m.textContent)) console.error("既読より先に入力中: " + m.textContent); }).observe(document, { childList: true, subtree: true, attributes: true }));
   await p.addInitScript(x => { const now = performance.now.bind(performance), si = setInterval.bind(window), st = setTimeout.bind(window); performance.now = () => now() * x; window.setInterval = (f, ms) => si(f, ms / 6); window.setTimeout = (f, ms) => st(f, ms / x); }, X);
   await p.emulateMedia({ reducedMotion: "reduce" }); await p.goto("http://localhost:8123/kounin/"); let t = 0, n = 0, idle = 0; const trail = [];
   const run = async s => { await new Promise(f => setTimeout(f, s * 1000 / X)); t += s; }, has = q => p.locator(q).count(), tap = async (q, w = 1) => { idle = 0; await p.locator(q).first().dispatchEvent("pointerdown").catch(() => {}); if (await p.locator(q).count()) await p.locator(q).first().evaluate(n => n.click()).catch(() => {}); await run(w); };
@@ -32,7 +36,7 @@ const MODES = {
   // 通知のない会話へ、ホームから回る
   const visit = async () => { const k = ["カタライ", "メッセージ"][used.v = (used.v ?? 0) + 1 & 1]; await tap(".keysbar button >> nth=1"); await tap(`.cell[aria-label^="${k}"]`); if (await has(".row")) await tap(`.row >> nth=${(used.w = (used.w ?? 0) + 1) >> 1 & 1}`); };
   const used = {}, scene = () => p.evaluate(() => JSON.parse(localStorage.getItem("novel:kounin:haru:v1"))?.scene);
-  const began = Date.now(); while (t < 3000 && Date.now() - began < 95000 && !await has(".aft")) {
+  const began = Date.now(); while (t < 3000 && Date.now() - began < 108000 && !await has(".aft")) {
     if (await has(".off,.flash,.bagged,.lock.other")) { const k = await has(".bagged") ? "bag" : await has(".off.down") ? "down" : ""; if (k && !(used[k + t / 8 | 0]++)) { used[k + (t / 8 | 0)] = 1; await shot(k); } await run(2); continue; }
     if (await has(".sheet .main")) { await shot("sheet"); await tap(".sheet .main"); continue; }
     const sc = await scene(), chips = await has(".picks button.chip") ? await p.locator(".picks button.chip").allInnerTexts() : []; if (trail.at(-1) !== sc) { trail.push(sc); if (sc === "thu" && mode === "believe") fs.writeFileSync(at, await p.evaluate(k => localStorage.getItem(k), KEY)); }
@@ -45,18 +49,19 @@ const MODES = {
     }
     if (await has(".app-form .main:not(:disabled)")) { await shot("form"); await tap(".app-form .main"); continue; }
     if (await has(".acts button")) {
-      if (M.call?.[0] === sc && !used.call) { used.call = 1; await shot("acts"); await dial(); continue; }
+      if (M.call?.[0] === sc && !used.call && (await p.locator(".acts button").allInnerTexts()).some(x => /電話する/.test(x))) { used.call = 1; await shot("acts"); await dial(); continue; }
       await shot("acts"); const a = await p.locator(".acts button").allInnerTexts(), i = Math.max(0, a.findIndex(x => new RegExp(M.act ?? "^$").test(x))); if (M.act || sc !== "sat") { await tap(`.acts button >> nth=${i}`); continue; }
     }
     // 電話の画面を開いたままなら、警察の相談にかける
     if (sc === "station" && await has('.row[aria-label^="警察の相談"]')) { await tap('.row[aria-label^="警察の相談"]'); continue; }
     if (process.env.TRACE) console.log(Math.round(t), sc, "|", chips.join("/"), "|", (await p.locator(".bar h1").allInnerTexts()).join(), await has(".lock"), await has(".banner.on"));
     if (chips.length) {
+      if (M.call?.[0] === sc && !used.call && (sc === "thunight" && Object.keys(used).some(k => /^thunight自分で/.test(k)) || sc === "fri" && chips.some(c => /ここだった/.test(c)))) { used.call = 1; await dial(); continue; }
       const want = M.say?.[sc], link = await has(".msg .main") ? await p.locator(".msg .main").last().innerText() : "", fresh = link && !used[link]; let i = want ? chips.findIndex(c => new RegExp(want).test(c)) : -1;
-      if (i < 0 && sc !== "regist" && !(M.nobond)) i = chips.findIndex(c => new RegExp(BOND).test(c)); if (i < 0 && M.nobond) { const k = chips.findIndex(c => !new RegExp(BOND + "|^学費のこと|^ミナト、").test(c) && !(/^やめます/.test(c) && chips.length > 1) && !used[sc + c]); if (k >= 0) i = k; }
+      if (i < 0 && sc !== "regist" && !(M.nobond)) i = chips.findIndex(c => new RegExp(BOND).test(c)); if (i < 0 && M.nobond) { const k = chips.findIndex(c => !new RegExp(BOND + "|" + SPEAK.source).test(c) && !(/^やめます/.test(c) && chips.length > 1) && !used[sc + c]); if (k >= 0) i = k; }
       if (fresh && (i < 0 || M.leaveForm)) { used[link] = 1; await p.locator(".msg .main").last().evaluate(n => n.click()); await run(1); continue; }
       // だれかに話せる場面では、決めた相手にだけ話す
-      const open = ["threat", "sat", "thunight"].includes(sc) && i < 0 && chips.every(c => /^学費のこと|^ミナト、/.test(c) || want && /^わかりました。明日/.test(c)), able = chips.findIndex(c => !used[sc + c] && !(["threat", "sat", "thunight"].includes(sc) && /^学費のこと|^ミナト、/.test(c)) && !(/^やめます/.test(c) && chips.length > 1) && !(M.say?.[sc] && /^わかりました。明日/.test(c)));
+      const open = ["threat", "sat", "thunight", "fri"].includes(sc) && i < 0 && chips.every(c => SPEAK.test(c) || want && /^わかりました。明日/.test(c)), able = chips.findIndex(c => !used[sc + c] && !(["threat", "sat", "thunight", "fri"].includes(sc) && SPEAK.test(c)) && !(/^やめます/.test(c) && chips.length > 1) && !(M.say?.[sc] && /^わかりました。明日/.test(c)));
       if (!open) { if (i < 0) i = able; if (i < 0) i = 0; used[sc + chips[i]] = 1; await tap(`.picks button.chip >> nth=${i}`, 2); continue; }
       if (M.call?.[0] === sc && !used.call) { used.call = 1; await dial(); continue; }
     }

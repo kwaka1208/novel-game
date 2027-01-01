@@ -62,7 +62,7 @@ const buzz = p => { try { navigator.vibrate?.(p); } catch { /* 震えない端�
 const chime = () => { play(() => { tone(1047, 0, .3); tone(1319, .13, .45); }); buzz(60); };
 
 // ---- 通知とメッセージ ----
-const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(".sheet,.off", phone);
+const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(HIDES, phone);
 const viewing = id => here()?.k === "thread" && here().id === id && !covered();
 const appOf = id => PEOPLE[id].app ?? "talk";
 function notify(n) {
@@ -77,7 +77,11 @@ function say(id, text, who = id, more = {}) {
   const t = S.th[id], see = viewing(id); t.msgs.forEach(m => { m.read = true; }); t.msgs.push({ day: S.day, min: S.min, who, text, ...more }); t.typing = false;
   if (see) { t.seen = t.msgs.length; buzz(20); render("end"); } else notify({ app: appOf(id), title: PEOPLE[id].name, text: (PEOPLE[id].group ? PEOPLE[who].name + "：" : "") + (text ?? (more.img ? "写真を送信しました" : "")), to: { k: "thread", id } });
 }
-async function talk(id, lines) { for (const [s, text, who, more] of lines) { if (s > 1.5 && !PEOPLE[id].group && !PEOPLE[id].auto) { await wait(s * .4); S.th[id].typing = true; if (viewing(id)) render("end"); await wait(s * .6); } else await wait(s); say(id, text, who, more); } }
+// 相手が読んで（既読がついて）から、入力中になる
+async function type(id, gap = .7) { const t = S.th[id]; if (t.msgs.some(m => m.me && !m.read)) { t.msgs.forEach(m => { m.read = true; }); if (viewing(id)) render("end"); } await wait(Math.max(gap, .7)); t.typing = true; if (viewing(id)) render("end"); }
+// 何か書きかけて、やめる
+async function hesitate(id, secs) { await type(id); await wait(secs); S.th[id].typing = false; if (viewing(id)) render("end"); }
+async function talk(id, lines) { for (const [s, text, who, more] of lines) { if (s > 1.5 && !PEOPLE[id].group && !PEOPLE[id].auto) { await wait(s * .2); await type(id, s * .2); await wait(s * .6); } else await wait(s); say(id, text, who, more); } }
 const offer = (id, choices) => { S.th[id].choices = choices; if (viewing(id)) render("end"); };
 const shut = id => { S.th[id].choices = []; if (comp?.id === id) comp = null; if (viewing(id)) render("end"); };
 
@@ -115,28 +119,33 @@ const unread = id => S.th[id].msgs.length - S.th[id].seen, unreadIn = k => Objec
 const homeView = () => { const cell = k => { const n = k === "talk" || k === "kata" ? unreadIn(k) : 0; return btn("cell", APPS[k][0] + (n ? `、未読${n}件` : ""), () => { S.nav = [{ k }]; render(); }, icon(k), el("span", { class: "nm" }, APPS[k][0]), n ? el("i", { class: "badge" }, String(n)) : null); };
   return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, S.apps.map(cell)), el("div", { class: "dock" }, ["talk", "pay"].map(cell))]; };
 
+// 通知の一覧などで隠れているあいだに変わったこと（打ち終わった言葉、届いた言葉や返事の候補）を、隠すものがなくなったときに描き直す
+const HIDES = ".sheet,.off", unhide = new MutationObserver(ms => { if (ms.some(m => [...m.removedNodes].some(n => n.matches?.(HIDES))) && phone && !covered()) render(); });
+
 // ---- ロック画面と通知 ----
 const noteRow = n => btn("l-note", null, () => { if (S.bag) return; S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "cal" }); }, icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text)), el("small", {}, n.day === S.day ? hhmm(n.min) : dayName(n.day).slice(-2, -1) + "曜"));
 function paintLock() {
   $(".lock", phone)?.remove(); const today = S.events.filter(e => e[0] === S.day && mins(e[1]) >= S.min).slice(0, 2);
   phone.append(el("div", { class: "lock", role: "group", "aria-label": "ロック画面" }, el("div", { class: "l-top" }, el("span", {}, dayName(S.day)), el("b", { class: "js-time" }, hhmm(S.min)), el("span", { class: "place" }, svg(I.pin), el("span", { class: "sr" }, "現在地　"), S.place)),
-    today.length ? el("div", { class: "wid" }, today.length ? el("p", {}, el("small", {}, "このあとの予定"), today.map(e => el("span", {}, `${e[1]}　${e[2]}`))) : null) : null,
+    S.shown ? el("p", { class: "mind" }, S.shown) : null, today.length ? el("div", { class: "wid" }, today.length ? el("p", {}, el("small", {}, "このあとの予定"), today.map(e => el("span", {}, `${e[1]}　${e[2]}`))) : null) : null,
     el("div", { class: "l-notes" }, S.notes.map(noteRow)), btn("l-open", null, () => { S.locked = false; $(".lock", phone).remove(); S.nav = []; render(); }, "ロックを解除")));
 }
 function banner(n) { const b = $(".banner", phone); b.replaceChildren(icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text))); b.onclick = () => { b.classList.remove("on"); S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "cal" }); }; b.classList.add("on"); bannerAt = T; }
 function shade() { closeSheets(); const n = el("div", { class: "sheet top notes", role: "dialog", "aria-label": "通知", onclick: e => e.target === n && n.remove() }, el("div", { class: "panel" }, el("header", {}, el("h2", {}, "通知"), btn("ib", "閉じる", () => n.remove(), svg(I.close))), el("div", { class: "body" }, S.notes.length ? S.notes.map(noteRow) : el("p", { class: "note" }, "通知はありません")))); phone.append(n); }
+// ハルの胸のうち。次に電話を見るとき（ロック画面）か、伏せているあいだに、1度だけ出る
+const think = text => { S.mind = text; }, mind = () => S.mind ? el("p", { class: "mind" }, S.mind) : null;
 async function sleep(day, time, cap = time, place = S.place) {
   comp = null; const n = el("div", { class: "off" }); phone.append(n); $(".banner", phone).classList.remove("on"); closeSheets(); await wait(1.1);
-  S.day = day; S.place = place; S.trip = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
+  S.day = day; S.place = place; S.trip = null; S.locked = true; S.nav = []; S.web = { q: "", page: null }; scr.replaceChildren(); at(time, cap); S.shown = S.mind; S.mind = null; paintLock(); await wait(.7); n.classList.add("bye"); await wait(.5); n.remove(); touched = T;
 }
 // 移動。地図の現在地は、時計の進みに合わせて動く
 function depart(to, path, dep, arr, how) { S.trip = { to, path, dep: mins(dep), arr: mins(arr), how }; at(dep, arr); notify({ key: "trip", app: "map", title: `${to}へ移動中`, text: `到着予定 ${arr}　${how}`, to: { k: "map" } }); }
-function arrive() { const t = S.trip; S.min = S.cap = t.arr; t.done = true; S.place = t.to; paintTime(); notify({ key: "trip", app: "map", title: t.to, text: "到着しました", to: { k: "map" } }); }
+function arrive() { S.shown = null; const t = S.trip; S.min = S.cap = t.arr; t.done = true; S.place = t.to; paintTime(); notify({ key: "trip", app: "map", title: t.to, text: "到着しました", to: { k: "map" } }); }
 async function trip(to, path, dep, arr, how, secs) { depart(to, path, dep, arr, how); await until(() => here()?.k === "map", 4); at(dep, arr, (mins(arr) - mins(dep)) / secs); await wait(secs); arrive(); await wait(2.2); }
 
 // 人と話しているあいだ。スマホは手の中になく、時刻だけが進む
 async function facedown(mode, time, secs) {
-  comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, mode)); phone.append(n);
+  comp = null; closeSheets(); $(".banner", phone).classList.remove("on"); const n = el("div", { class: "off down", role: "status" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, mode), mind()); phone.append(n); S.mind = S.shown = null;
   S.cap = mins(time); S.rate = 0; await wait(1); S.rate = (S.cap - S.min) / secs; await wait(secs); S.min = S.cap; S.locked = true; S.nav = []; scr.replaceChildren(); paintLock(); await wait(.8); n.classList.add("bye"); await wait(.4); n.remove(); touched = T;
 }
 // 証拠品の袋に入った電話。触っても開かない
@@ -178,7 +187,7 @@ const paintTrip = () => $(".me-pin", scr)?.setAttribute("transform", `translate(
 VIEWS.map = () => {
   const t = S.trip, m = el("div", { class: "town-map" }), goal = t?.to ?? S.place;
   m.innerHTML = `<svg viewBox="0 0 390 540" preserveAspectRatio="xMidYMid slice" role="img" aria-label="町の地図"><rect width="390" height="540" fill="#edf0e6"/><path d="M-10 330Q60 310 130 325T260 312 400 330V356Q300 336 200 346T-10 352z" fill="#a9cfe0"/><path d="M100 130h80v100h-80zM225 20h70v64h-70zM20 410h48v40H20z" fill="#d3e3c1"/><g stroke="#fff" stroke-width="15" fill="none"><path d="M80 0V540M200 0V540M320 0V540M0 110H390M0 250H390M0 390H390M0 470H390"/></g><path d="M0 60L390 30" stroke="#b9bfc4" stroke-width="7" stroke-dasharray="14 6"/>${t ? `<path d="M${t.path.map(p => p.join(" ")).join("L")}" fill="none" stroke="#3b7ea6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${Object.entries(TOWN).map(([n, [x, y, dy = -17]]) => `<g transform="translate(${x} ${y})"><circle r="8" fill="${n === goal ? "#c4523c" : "#5b6b7c"}" stroke="#fff" stroke-width="3"/><text y="${dy}" text-anchor="middle" font-size="15" font-weight="700" fill="#27333a" stroke="#fff" stroke-width="5" paint-order="stroke">${n}</text></g>`).join("")}<g class="me-pin"><circle class="halo" r="22" fill="#2f7fd0" opacity=".25"/><circle r="10" fill="#2f7fd0" stroke="#fff" stroke-width="4"/></g></svg>`;
-  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`), S.acts.length ? el("div", { class: "acts" }, S.acts.map((a, i) => btn("main" + (i ? " sub2" : ""), null, () => { S.acts = []; S.done[a.id] = true; S.log.push({ id: a.id }); render(); }, a.label))) : null)];
+  queueMicrotask(paintTrip); return [bar("地図"), m, el("div", { class: "eta", role: "status" }, el("b", {}, goal), el("span", {}, !t ? "現在地" : t.done ? "到着しました" : `到着予定 ${hhmm(t.arr)}　${t.how}`), S.acts.length ? el("div", { class: "acts" }, S.acts.map((a, i) => btn("main" + (i ? " sub2" : ""), null, () => { if (a.go) return go({ k: a.go }); S.acts = []; S.done[a.id] = true; S.log.push({ id: a.id }); render(); }, a.label))) : null)];
 };
 VIEWS.web = () => {
   const w = S.web, pg = w.page === "now" ? { id: "now", look: "town", site: "みどり野新聞", title: S.headline[0], body: S.headline.slice(1) } : PAGES.find(p => p.id === w.page); if (pg) S.done["page:" + pg.id] = true;
@@ -232,7 +241,7 @@ function after() {
     el("section", { class: "helpbox" }, el("h2", {}, FACTS.help.title), FACTS.help.body.map(t => el("p", {}, t))), el("p", { class: "tiny" }, FACTS.note),
     btn("ask", null, () => { store(KEY, null); location.reload(); }, "もう一度、はじめから")));
 }
-const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, offer, shut, sleep, trip, depart, arrive, facedown, bag, stranger, viewing, seeing: k => here()?.k === k && !covered(), render: () => render(), waver, now: () => T, lock: () => { S.locked = true; paintLock(); },
+const G = { get S() { return S; }, wait, until, need, at, notify, say, talk, hesitate, think, offer, shut, sleep, trip, depart, arrive, facedown, bag, stranger, viewing, seeing: k => here()?.k === k && !covered(), render: () => render(), waver, now: () => T, lock: () => { S.locked = true; paintLock(); },
   // 言葉を並べて、どれかが送られるのを待つ。送られた言葉の id を返す
   reply: async (id, cs, idle, nudges) => { S.th[id].from = T; offer(id, cs); await need(() => cs.some(c => S.done[c.id]), idle, nudges); return cs.find(c => S.done[c.id]).id; },
   // いくつかの会話や電話のうち、先に起きたものの id を返す。どれも起きなければ待ち続ける
@@ -242,6 +251,7 @@ async function run() {
   scr = el("section", { class: "screen home", "aria-label": "電話の画面" });
   phone = el("div", { class: "phone mio kounin" }, btn("status", "通知を開く", () => S.locked || shade(), el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"), svg("<rect x='2' y='8' width='17' height='9' rx='2.5'/><path d='M22 11v3'/><path d='M5 12.500h6' stroke-width='4'/>"))), scr,
     el("nav", { class: "keysbar", "aria-label": "電話の操作" }, btn("", "戻る", back, svg(I.back)), btn("", "ホーム", home, svg(I.home)), btn("", "通知", shade, svg(I.bell))), btn("banner", null, null));
+  unhide.disconnect(); unhide.observe(phone, { childList: true });
   for (const e of ["pointerdown", "keydown", "wheel", "touchmove"]) phone.addEventListener(e, () => { touched = T; }, { passive: true });
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); fit(); paintLock(); last = performance.now(); playing = true; play(() => {});
   while (S.scene) { S.done = {}; S.form.now = null; S.calling = false; S.line = false; S.acts = []; bag(!!S.bag); store(KEY, S); touched = T; S.scene = await scenes[S.scene](G); }

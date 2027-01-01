@@ -60,7 +60,7 @@ const buzz = p => { try { navigator.vibrate?.(p); } catch { /* 震えない端�
 const chime = () => { play(() => { tone(1047, 0, .3); tone(1319, .13, .45); }); buzz(60); }, ring = () => { play(() => [0, .2, .4].forEach(t => tone(880, t, .15, .1))); buzz([200, 120, 200]); };
 
 // ---- 通知とメッセージ ----
-const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(".sheet,.alarm,.off", phone);
+const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(HIDES, phone);
 const viewing = id => here()?.k === "thread" && here().id === id && !covered();
 const appOf = id => PEOPLE[id].school ? "school" : "talk";
 function notify(n) {
@@ -75,7 +75,9 @@ function say(id, text, who = id, more = {}) {
   const t = S.th[id], see = viewing(id); t.msgs.forEach(m => { m.read = true; }); t.msgs.push({ day: S.day, min: S.min, who, text, ...more }); t.typing = false;
   if (see) { t.seen = t.msgs.length; buzz(20); render("end"); } else notify({ app: appOf(id), title: PEOPLE[id].name, text: (PEOPLE[id].group ? PEOPLE[who].name + "：" : "") + (text ?? (more.img ? "写真を送信しました" : "スタンプを送信しました")), to: { k: "thread", id } });
 }
-async function talk(id, lines) { for (const [s, text, who, more] of lines) { if (s > 1.5 && !PEOPLE[id].group && !PEOPLE[id].auto) { await wait(s * .4); S.th[id].typing = true; if (viewing(id)) render("end"); await wait(s * .6); } else await wait(s); say(id, text, who, more); } }
+// 相手が読んで（既読がついて）から、入力中になる
+async function type(id, gap = .7) { const t = S.th[id]; if (t.msgs.some(m => m.me && !m.read)) { t.msgs.forEach(m => { m.read = true; }); if (viewing(id)) render("end"); } await wait(Math.max(gap, .7)); t.typing = true; if (viewing(id)) render("end"); }
+async function talk(id, lines) { for (const [s, text, who, more] of lines) { if (s > 1.5 && !PEOPLE[id].group && !PEOPLE[id].auto) { await wait(s * .2); await type(id, s * .2); await wait(s * .6); } else await wait(s); say(id, text, who, more); } }
 const offer = (id, choices) => { S.th[id].choices = choices; if (viewing(id)) render("end"); };
 const shut = id => { S.th[id].choices = []; if (comp?.id === id) comp = null; if (viewing(id)) render("end"); };
 const draft = (text, to) => S.drafts.unshift({ text, to, day: S.day, min: S.min });
@@ -121,6 +123,9 @@ function render(to) {
 const unread = id => S.th[id].msgs.length - S.th[id].seen, unreadIn = k => k === "draft" ? 0 : Object.keys(PEOPLE).filter(id => S.th[id] && appOf(id) === k).reduce((a, id) => a + unread(id), 0);
 const homeView = () => { const cell = k => { const n = k === "talk" || k === "school" ? unreadIn(k) : 0; return btn("cell", APPS[k][0] + (n ? `、未読${n}件` : ""), () => { S.nav = [{ k }]; render(); }, icon(k), el("span", { class: "nm" }, APPS[k][0]), n ? el("i", { class: "badge" }, String(n)) : null); };
   return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, ["cal", "clock", "cam", "map", "draft"].map(cell)), el("div", { class: "dock" }, ["talk", "school", "web", "memo"].map(cell))]; };
+
+// 通知の一覧などで隠れているあいだに変わったこと（打ち終わった言葉、届いた言葉や返事の候補）を、隠すものがなくなったときに描き直す
+const HIDES = ".sheet,.alarm,.off", unhide = new MutationObserver(ms => { if (ms.some(m => [...m.removedNodes].some(n => n.matches?.(HIDES))) && phone && !covered()) render(); });
 
 // ---- ロック画面と通知 ----
 const noteRow = n => btn("l-note", null, () => { if (S.over) return; S.notes = S.notes.filter(x => x !== n); open(n.to ?? { k: "clock" }); }, icon(n.app), el("span", {}, el("b", {}, n.title), el("span", {}, n.text)), el("small", {}, n.day === S.day ? hhmm(n.min) : dayName(n.day).slice(-2, -1) + "曜"));
@@ -250,6 +255,7 @@ async function run() {
   scr = el("section", { class: "screen home", "aria-label": "電話の画面" });
   phone = el("div", { class: "phone mio" }, btn("status", "通知を開く", () => S.locked || shade(), el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, svg("<path d='M4 18v-3M9 18v-6M14 18V9M19 18V5'/>"), svg("<rect x='2' y='8' width='17' height='9' rx='2.5'/><path d='M22 11v3'/><path d='M5 12.500h6' stroke-width='4'/>"))), scr,
     el("nav", { class: "keysbar", "aria-label": "電話の操作" }, btn("", "戻る", back, svg(I.back)), btn("", "ホーム", home, svg(I.home)), btn("", "通知", shade, svg(I.bell))), btn("banner", null, null));
+  unhide.disconnect(); unhide.observe(phone, { childList: true });
   for (const e of ["pointerdown", "keydown", "wheel", "touchmove"]) phone.addEventListener(e, () => { touched = T; }, { passive: true });
   app.replaceChildren(el("div", { class: "desk dark table" }, phone)); fit(); paintLock(); last = performance.now(); playing = true; play(() => {});
   for (; S.scene < scenes.length; S.scene++) { S.done = {}; store(KEY, S); start = touched = T; await scenes[S.scene](G); }

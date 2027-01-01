@@ -56,7 +56,7 @@ function pump() {
   }
   S.ms = goal; if (!S.end && story.deadline && S.ms >= story.deadline * 60000) return finish(story.leave.ending, true);
   const c = $("#clock"); if (c && c.textContent !== clock()) c.textContent = clock();
-  const typing = S.pending.some(j => !j.mail && j.due - S.ms < 9000); if (typing !== wasTyping) { wasTyping = typing; if (tab === "talk") paintThread(); }
+  const due = ms => S.pending.some(j => !j.mail && j.due - S.ms < ms), typing = (due(10200) ? 1 : 0) + (due(9000) ? 1 : 0); if (typing !== wasTyping) { wasTyping = typing; if (tab === "talk") paintThread(); }
   if (++beat % 10 === 0) save();
 }
 // 返事の文が用意できているか。作っている途中で閉じられたときは、もう一度だけ作り直す
@@ -365,10 +365,10 @@ const nameOf = p => p.nameAfter && S.insights.includes(p.nameAfter[0]) ? p.nameA
 const asking = new Set();
 const toEnd = () => { const l = $(".log"); if (l) l.scrollTop = l.scrollHeight; };
 function threadNodes(p, mail) {
-  const at = m => el("small", { class: "at" }, m.at == null ? "" : short(m.at));
-  if (mail) return threadOf(p.id, mail).map(m => { const who = m.role === "me" ? "自分" : nameOf(p); return el("div", { class: "thread" }, face(who), el("div", {}, el("b", {}, who), at(m), el("p", {}, m.text))); });
-  const typing = S.pending.some(j => j.who === p.id && !j.mail && j.due - S.ms < 9000);
-  return [...threadOf(p.id).map(m => el("div", { class: "line " + m.role }, m.role === "them" ? face(nameOf(p)) : null, el("p", { class: "say" + (m.role === "me" ? " me" : "") }, m.text), at(m))), typing ? el("p", { class: "cap", id: "typing" }, nameOf(p) + "が入力しています…") : null].filter(Boolean);
+  if (mail) { const at = m => el("small", { class: "at" }, m.at == null ? "" : short(m.at)); return threadOf(p.id, mail).map(m => { const who = m.role === "me" ? "自分" : nameOf(p); return el("div", { class: "thread" }, face(who), el("div", {}, el("b", {}, who), at(m), el("p", {}, m.text))); }); }
+  // 既読がついてから、入力中になる。返事が来ているか、もうすぐ打ちはじめるなら、読まれている
+  const due = ms => S.pending.some(j => j.who === p.id && !j.mail && j.due - S.ms < ms), typing = due(9000), ms = threadOf(p.id), last = ms.findLastIndex(m => m.role === "them"), at = (m, i) => el("small", { class: "at" }, m.role === "me" && (i < last || due(10200)) ? "既読　" : "", m.at == null ? "" : short(m.at));
+  return [...ms.map((m, i) => el("div", { class: "line " + m.role }, m.role === "them" ? face(nameOf(p)) : null, el("p", { class: "say" + (m.role === "me" ? " me" : "") }, m.text), at(m, i))), typing ? el("p", { class: "cap", id: "typing" }, nameOf(p) + "が入力しています…") : null].filter(Boolean);
 }
 function paintThread() {
   const box = $("#thread"), n = here(); if (!box) return;
