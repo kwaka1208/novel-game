@@ -1,5 +1,5 @@
 // 「後任」の電話の画面。物語の文と流れは scenes.js にあり、ここには持たない。見た目の土台は phone.css と mio.css
-import { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, ENDS, EXITS, FACTS, CALLS, scenes } from "./scenes.js";
+import { PEOPLE, HISTORY, EVENTS, PAGES, HIST, TOWN, MONEY, FORM, INTRO, ENDS, EXITS, ANSWERS, FACTS, CALLS, scenes } from "./scenes.js";
 
 const $ = (s, r = document) => r.querySelector(s), app = $("#app"), BASE = document.body.dataset.story, KEY = "novel:kounin:haru:v1", WEEK = "日月火水木金土";
 const el = (tag, props = {}, ...kids) => {
@@ -227,6 +227,7 @@ function after() {
   page(el("div", { class: "aft" }, el("p", { class: "tiny" }, "結末"), el("h1", {}, e.title), e.text.map(t => el("p", { class: "q2" }, t)),
     el("h2", {}, "もう1台の電話にあった、名簿の12番"), el("section", { class: "roll gone" }, el("dl", {}, rows.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))), el("p", {}, S.exits.includes("refuse") ? "ハルの行は、ほとんど空欄のまま消されました。" : "優しい返事を書いていた人は、ハルの話を、この欄に書き写していました。"),
     el("h2", {}, "出口は、毎日ありました"), el("ol", { class: "exits" }, EXITS.map(([id, day, text]) => el("li", { class: S.exits.includes(id) ? "took" : "" }, el("b", {}, day), el("span", {}, text), el("small", {}, S.exits.includes(id) ? "ここで降りた" : S.flags["seen:" + id] ? "通りすぎた" : "")))),
+    el("h2", {}, "素朴な疑問の、ほんとうの答え"), el("div", { class: "answers" }, ANSWERS.map(a => { const asked = S.log.some(l => a.ids.includes(l.id)); return el("section", {}, el("h3", {}, a.q, el("small", { class: asked ? "asked" : "" }, asked ? "聞いた" : "聞かなかった")), asked ? el("p", { class: "said" }, `「${a.said}」`) : null, el("p", {}, a.truth)); })),
     el("h2", {}, FACTS.title), FACTS.body.map(([t, src, url]) => el("p", { class: "fact" }, t, src ? el("a", { href: url, target: "_blank", rel: "noopener" }, src) : null)),
     el("section", { class: "helpbox" }, el("h2", {}, FACTS.help.title), FACTS.help.body.map(t => el("p", {}, t))), el("p", { class: "tiny" }, FACTS.note),
     btn("ask", null, () => { store(KEY, null); location.reload(); }, "もう一度、はじめから")));

@@ -9,6 +9,8 @@ const MODES = {
   quit: { end: "quiet", say: { regist: "やめておきます$|やめます$" }, leaveForm: true },
   tell: { end: "quiet", say: { regist: TELL }, waitForm: true },
   late: { end: "station", say: { regist: TELL } },
+  asks: { end: "quiet", say: { noon: "か？$", hello: "か？$", photo: "か？$", regist: "か？$|^やっぱり、やめ|^すみません。やめ" }, leaveForm: true },
+  early: { end: "station", say: { night: "^まだ聞けてない|^行く前に|^会社の名前を|行くのをやめます$|^行きません" } },
   door: { end: "station", act: "^帰る" }, doorcall: { end: "station", call: ["thu", "警察の相談"] }, doormom: { end: "station", call: ["thu", "お母さん"] },
   thursday: { end: "oil", say: { thunight: "^学費のこと" } }, friday: { end: "oil", say: { threat: "^やめます|^学費のこと" } }, mina: { end: "oil", say: { threat: "^やめます|^ミナト、" } }, police: { end: "oil", say: { threat: "^やめます" }, call: ["threat", "警察の相談"] },
   saturday: { end: "oil", say: { sat: "^学費のこと" } }, away: { end: "oil", say: { sat: "^おとといの|^1人で|^ミナト、" }, act: "^駅前|^乗らず", nobond: true },
@@ -18,12 +20,12 @@ const MODES = {
   const mode = process.argv[2] || "believe", M = MODES[mode], shots = require("node:path").join(__dirname, "../dist/kounin-shots"); require("fs").mkdirSync(shots, { recursive: true });
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: +(process.argv[3] || 390), height: +(process.argv[4] || 760) } }), errs = [];
   p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
-  const X = 30; // 何倍の速さで進めるか
-  await p.addInitScript(x => { const now = performance.now.bind(performance), si = setInterval.bind(window), st = setTimeout.bind(window); performance.now = () => now() * x; window.setInterval = (f, ms) => si(f, ms / 5); window.setTimeout = (f, ms) => st(f, ms / x); }, X);
+  const X = 40; // 何倍の速さで進めるか
+  await p.addInitScript(x => { const now = performance.now.bind(performance), si = setInterval.bind(window), st = setTimeout.bind(window); performance.now = () => now() * x; window.setInterval = (f, ms) => si(f, ms / 6); window.setTimeout = (f, ms) => st(f, ms / x); }, X);
   await p.emulateMedia({ reducedMotion: "reduce" }); await p.goto("http://localhost:8123/kounin/"); let t = 0, n = 0, idle = 0; const trail = [];
   const run = async s => { await new Promise(f => setTimeout(f, s * 1000 / X)); t += s; }, has = q => p.locator(q).count(), tap = async (q, w = 1) => { idle = 0; await p.locator(q).first().dispatchEvent("pointerdown").catch(() => {}); if (await p.locator(q).count()) await p.locator(q).first().evaluate(n => n.click()).catch(() => {}); await run(w); };
   const shot = async name => process.argv[5] !== "fast" && p.screenshot({ path: `${shots}/${mode}-${String(++n).padStart(3, "0")}-${name}.png` });
-  const KEY = "novel:kounin:haru:v1", fs = require("fs"), at = shots + "/thu.json", later = !M.say?.noon && !M.say?.regist && mode !== "believe";
+  const KEY = "novel:kounin:haru:v1", fs = require("fs"), at = shots + "/thu.json", later = !M.say?.noon && !M.say?.regist && !M.say?.night && mode !== "believe";
   if (later && fs.existsSync(at)) { const o = JSON.parse(fs.readFileSync(at)); if (M.nobond) o.log = o.log.filter(l => l.id !== "sew"); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(o)]); await p.reload(); }
   await shot("intro"); await tap(".ask");
   const dial = async () => { await tap(".keysbar button >> nth=1"); await tap('.cell[aria-label="電話"]'); await shot("phone"); await tap(`.row[aria-label^="${M.call[1]}"]`); };
