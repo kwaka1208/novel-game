@@ -1,6 +1,6 @@
 // 物語の時間で進む電話の土台。「ミオのスマホ」と「後任」が使う（現実の時間で進む「代替機」は phone.js）
 // 時計、通知、会話、地図、検索、ロック画面をここに置き、作品ごとの違いは setup に渡す C で決める。物語の文は、ここには書かない
-import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover } from "./parts.js";
+import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover, buzz, shudder } from "./parts.js";
 
 const app = $("#app"), BASE = document.body.dataset.story, WEEK = "日月火水木金土";
 // 作品の設定。KEY 記録の名前、cls 見た目の名前、month [年, 月（0から）]、PEOPLE、PAGES、TOWN、INTRO、APPS、grid() と dock と badges ホームのアプリ、first 行き先のない通知が開くアプリ、
@@ -32,8 +32,7 @@ const at = (t, cap = t, rate = .1) => { S.min = mins(t); S.cap = mins(cap); S.ra
 // ---- 音とバイブ ----
 let ac; const tone = (f, t, len, v = .12) => { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .012); g.gain.exponentialRampToValueAtTime(.0008, s + len); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + len); };
 const play = f => { if (sound) try { ac ??= new AudioContext(); ac.resume(); f(); } catch { /* 鳴らせなくても遊べる */ } };
-const buzz = p => { try { navigator.vibrate?.(p); } catch { /* 震えない端末もある */ } };
-const chime = () => { play(() => { tone(1047, 0, .3); tone(1319, .13, .45); }); buzz(60); };
+const chime = () => { play(() => { tone(1047, 0, .3); tone(1319, .13, .45); }); shudder(phone); };
 
 // ---- 通知とメッセージ ----
 const here = () => S.locked ? null : S.nav.at(-1), covered = () => !!$(HIDES, phone);
@@ -42,7 +41,6 @@ const appOf = id => C.PEOPLE[id].app ?? "talk";
 function notify(n) {
   if (n.to && here()?.k === n.to.k && (C.stay ?? ["map"]).includes(n.to.k) && !covered()) { S.notes = S.notes.filter(x => x.key !== n.key); buzz(20); return render(); }
   S.notes = S.notes.filter(x => !n.key || x.key !== n.key); S.notes.unshift({ day: S.day, min: S.min, ...n }); chime();
-  phone.classList.add("buzz"); setTimeout(() => phone.classList.remove("buzz"), 420);
   if (S.locked) paintLock(); else { banner(S.notes[0]); if (!here()) render(); if ($(".notes", phone)) shade(); }
 }
 function clearNotes(v) { S.notes = S.notes.filter(n => !(n.to && n.to.k === v.k && n.to.id === v.id)); }

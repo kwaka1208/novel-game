@@ -4,7 +4,7 @@ import { connectAI, failure, onClaude } from "../ai.js";
 // ページから送れる先を絞る。APIキーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
-import { $, el, btn, svg, I, tile, uncover } from "./parts.js";
+import { $, el, btn, svg, I, tile, uncover, shudder } from "./parts.js";
 const app = $("#app"), BASE = document.body.dataset.story;
 const APPS = {
   talk: ["メッセージ", "#3f9d6b", "<path d='M9 14q0-5 5-5h12q5 0 5 5v7q0 5-5 5h-8l-6 5v-5q-3-1-3-5z' fill='#fff'/>"],
@@ -107,7 +107,7 @@ async function think(who) {
 }
 function arrived(who, text) {
   if (viewing(who) && !S.locked && document.visibilityState === "visible") { const end = nearEnd(); S.seen[who] = now(); paintThread(); if (end) toEnd(); else pill(text); }
-  else { if (S.locked) paintLockNotes(); else banner(who, text); paintBadge(); if (here()?.k === "talk") render(true); }
+  else { shudder(phone); if (S.locked) paintLockNotes(); else banner(who, text); paintBadge(); if (here()?.k === "talk") render(true); }
   save();
 }
 
