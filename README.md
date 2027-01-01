@@ -45,8 +45,8 @@ python3 -m http.server 8000
 
 ## OGP画像とアイコン
 
-- OGP画像の元データは、トップページが `design/og-top.svg`、「引き継いだMac」が `design/og.svg`、「代替機」が `design/og-daitaiki.svg`。ゲームを足したら、そのゲームの画像を作り、トップページの画像にも加える。`og.png` は works.crssrds.jp のカードも使っているので、名前を変えない。アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og-top.png`、`og.png`、`daitaiki/og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
-- 公開先のURLが変わったら、`index.html`、`hikitsugi/index.html`、`daitaiki/index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
+- OGP画像の元データは、トップページが `design/og-top.svg`、「引き継いだMac」が `design/og.svg`、「代替機」が `design/og-daitaiki.svg`、「ミオのスマホ」が `design/og-mio.svg`（`node tools/export-images.cjs mio` で `mio/og.png` だけを書き出せる）。ゲームを足したら、そのゲームの画像を作り、トップページの画像にも加える。`og.png` は works.crssrds.jp のカードも使っているので、名前を変えない。アイコンの元データは `favicon.svg`。文言や絵を直すときはSVGを直し、`node tools/export-images.cjs` で `og-top.png`、`og.png`、`daitaiki/og.png`、`favicon.ico`、`apple-touch-icon.png` を書き出し直す（PNGは直接直さない）。書体は Shippori Mincho と Zen Kaku Gothic New を入れておく。
+- 公開先のURLが変わったら、`index.html`、`hikitsugi/index.html`、`daitaiki/index.html`、`mio/index.html` の `og:url` と `og:image` を直す。画像の文言を変えたら `og:image:alt` も合わせる。
 
 ## 会話のAI
 
