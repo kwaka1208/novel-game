@@ -107,3 +107,4 @@ python3 -m http.server 8000
 - 日や場所が変わる前には `g.think()` で、ハルの胸のうちを1、2文置く。移動や受け渡しは `move()` で地図のボタンにし、自分から選んでもらう。
 - 遊ぶ人が自由に文を書く欄は置かない（検索を除く）。勧誘や脅しにそのまま使える文や手順は、物語にも書かない。
 - 直したら、`python3 -m http.server 8123` で開いておき、`node tools/play-kounin.cjs <名前>` を、ファイルの `MODES` にある名前をすべて通す（Playwright が要る。木曜の初めの記録を作るので `believe` を先に）。画面の写しは `dist/kounin-shots/` に入る。
+- もう1台の電話（ナオ）は `kounin/nao.js`。ハルの結末のページからひらける。どちらの電話かは `localStorage` の `novel:kounin:side`、記録は `novel:kounin:haru:v1` と `novel:kounin:nao:v1`。12番の言葉は、ハルの記録（`log` の id）から取り出すので、ハルの選択肢の id は変えない。直したら `node tools/play-nao.cjs <名前>` を、`MODES` にある名前で通す。
