@@ -4,15 +4,8 @@ import { connectAI, failure, onClaude } from "./ai.js";
 // claude.ai の外では、ページから送れる先をここに書いた所だけに絞る。キーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
-const $ = s => document.querySelector(s), app = $("#app");
-const el = (tag, props = {}, ...kids) => {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-    else if (k in n && k !== "list") n[k] = v; else n.setAttribute(k, v);
-  }
-  n.append(...kids.flat().filter(k => k != null && k !== false)); return n;
-};
+import { $, el } from "./phone/parts.js";
+const app = $("#app");
 const json = async u => { const r = await fetch(u); if (!r.ok) throw Error(u); return r.json(); };
 const store = {
   key: id => `novel:${id}:v1`,

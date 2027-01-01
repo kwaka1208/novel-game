@@ -3,7 +3,7 @@ import re, shutil, sys
 from pathlib import Path
 root, id, out = Path(__file__).resolve().parent.parent, sys.argv[1], Path(sys.argv[2])
 dirs = {"daitaiki": ["phone"], "hikitsugi": [], "mio": ["phone", "mio"], "kounin": ["kounin"]}[id]
-files = ([] if id in ("mio", "kounin") else ["ai.js", "api.js", "logic.js"]) + {"daitaiki": [], "mio": [], "kounin": ["phone/phone.css", "mio/mio.css"], "hikitsugi": ["engine.js", "engine.css", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "stories/index.json"]}[id]
+files = ([] if id in ("mio", "kounin") else ["ai.js", "api.js", "logic.js"]) + {"daitaiki": [], "mio": [], "kounin": ["phone/phone.css", "phone/parts.js", "phone/story.js", "mio/mio.css"], "hikitsugi": ["engine.js", "phone/parts.js", "engine.css", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "stories/index.json"]}[id]
 for d in [*dirs, f"stories/{id}"]:
     shutil.copytree(root / d, out / d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("STORY.md"))
 for f in files:
