@@ -3,8 +3,8 @@
 // 戻り値は { label, notice, reply(prompt) }。APIキーで使うときは、設定のための setup も付く。使えないときは null。
 import { connectAPI } from "./api.js";
 
-// claude.ai の中で開かれているか
-export const onClaude = !!window.claude || /(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname);
+import { onClaude } from "./version.js";
+export { onClaude };
 export async function connectAI() {
   if (!onClaude) return connectAPI();
   if (!window.claude?.use) return null;

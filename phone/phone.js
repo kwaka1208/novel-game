@@ -4,7 +4,7 @@ import { connectAI, failure, onClaude } from "../ai.js";
 // ページから送れる先を絞る。APIキーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
-import { $, el, btn, svg, I, tile, uncover, shudder } from "./parts.js";
+import { $, el, btn, svg, I, tile, uncover, shudder, GEAR, versionRows } from "./parts.js";
 const app = $("#app"), BASE = document.body.dataset.story;
 const APPS = {
   talk: ["メッセージ", "#3f9d6b", "<path d='M9 14q0-5 5-5h12q5 0 5 5v7q0 5-5 5h-8l-6 5v-5q-3-1-3-5z' fill='#fff'/>"],
@@ -17,7 +17,7 @@ const APPS = {
   health: ["ヘルスケア", "#fff", "<path d='M20 31Q8 23 9 16q1-5 5.5-5 4 0 5.5 4 1.5-4 5.5-4 4.5 0 5.5 5 1 7-11 15z' fill='#e0506a'/>"],
   memo: ["メモ", "#f3c64e", "<rect x='11' y='8' width='18' height='24' rx='2.5' fill='#fff'/><path d='M15 15h10M15 20h10M15 25h6' stroke='#b89022' stroke-width='2.2'/>"],
   nagi: ["ナギ", "#14808a", "<path d='M9 24q3.7-4.5 7.4 0t7.3 0 7.3 0' stroke='#fff' stroke-width='2.6' fill='none' stroke-linecap='round'/><path d='M13 17q3.5-4 7 0t7 0' stroke='#a9e4e0' stroke-width='2.6' fill='none' stroke-linecap='round'/>"],
-  set: ["設定", "#8b929c", "<circle cx='20' cy='20' r='8' fill='none' stroke='#fff' stroke-width='4.5'/><path d='M20 8v5M20 27v5M8 20h5M27 20h5M11.5 11.500l3.5 3.500M25 25l3.5 3.500M28.5 11.500L25 15M15 25l-3.5 3.5' stroke='#fff' stroke-width='3'/>"]
+  set: GEAR
 };
 const DOCK = ["tel", "talk", "web", "photo"], GRID = ["map", "wallet", "shop", "health", "memo", "nagi", "set"];
 const appIcon = k => tile(APPS[k]);
@@ -260,7 +260,7 @@ VIEWS.memo = v => [bar("メモ", btn("ib", "新しいメモ", () => { S.memos.un
   story.memos.map((m, i) => btn("row", null, () => go({ k: "note", i }), el("span", { class: "tx" }, el("b", {}, m.title), el("span", {}, m.body.split("\n")[0])), el("time", {}, m.date.replace(/^\d+年/, "")))))];
 VIEWS.note = v => { const m = story.memos[v.i]; return [bar(m.title), scroll("pad paper", el("small", {}, m.date), m.body.split("\n").map(t => el("p", {}, t)))]; };
 VIEWS.mine = v => { const m = S.memos[v.i]; return [bar("メモ", btn("txt", "このメモを消す", () => { S.memos.splice(v.i, 1); S.nav.memo = [{ k: "memo" }]; render(); }, "消す")), el("textarea", { class: "sheet-paper", "aria-label": "メモの本文", placeholder: "ここに書けます", value: m.body, oninput: e => { m.body = e.target.value.slice(0, 5000); m.at = now(); save(); } })]; };
-VIEWS.set = v => [bar("設定"), scroll("pad", el("small", { class: "cap" }, "この電話について"), el("div", { "data-fact": "name" }, card([["名前", "わたるの電話"], ["使いはじめ", "2021年4月"], ["保存している写真", `${story.photos.length + S.shots.length}枚`]])), el("small", { class: "cap" }, "画面と音"), card([["通知", "オン"], ["着信音", "なし（3月16日に変更）"], ["明るさ", "自動"]]), el("small", { class: "cap" }, "ロック"), card([["暗証番号", "オン（2024年6月10日に変更）"]]))];
+VIEWS.set = v => [bar("設定"), scroll("pad", el("small", { class: "cap" }, "この電話について"), el("div", { "data-fact": "name" }, card([["名前", "わたるの電話"], ["使いはじめ", "2021年4月"], ["保存している写真", `${story.photos.length + S.shots.length}枚`]])), el("small", { class: "cap" }, "画面と音"), card([["通知", "オン"], ["着信音", "なし（3月16日に変更）"], ["明るさ", "自動"]]), el("small", { class: "cap" }, "ロック"), card([["暗証番号", "オン（2024年6月10日に変更）"]]), el("small", { class: "cap" }, "このゲームについて"), card(versionRows(), "ver"))];
 VIEWS.web = v => {
   const find = q => { if (q.trim()) { const p = story.pages.find(x => x.id === v.id); go({ k: "web", q: q.trim().slice(0, 60) }); } };
   const input = el("input", { type: "search", placeholder: "検索する言葉を入力", "aria-label": "検索する言葉", value: v.q ?? "", enterKeyHint: "search" }), form = el("form", { class: "url", onsubmit: e => { e.preventDefault(); find(input.value); } }, S.nav.web.length > 1 ? btn("ib", "前のページへ", back, svg(I.back)) : null, svg(I.search), input), open = id => () => go({ k: "web", id });

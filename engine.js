@@ -4,7 +4,7 @@ import { connectAI, failure, onClaude } from "./ai.js";
 // claude.ai の外では、ページから送れる先をここに書いた所だけに絞る。キーがほかへ送られないようにするため
 if (!onClaude) document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.ai.sakura.ad.jp; form-action 'none'; base-uri 'none'" }));
 
-import { $, el } from "./phone/parts.js";
+import { $, el, versionRows } from "./phone/parts.js";
 const app = $("#app");
 const json = async u => { const r = await fetch(u); if (!r.ok) throw Error(u); return r.json(); };
 const store = {
@@ -468,7 +468,7 @@ function veil(...kids) {
 }
 // Macの確認画面。buttons は [文, 動作, id]
 function dialog(title, text, buttons) {
-  const close = veil(el("div", { class: "box" }, el("h2", {}, title), [].concat(text).map(t => el("p", {}, t)), el("div", { class: "row" }, buttons.map(([t, run, id], i) => el("button", { class: i ? "btn sub" : "btn", type: "button", id, onclick: () => { close(); run?.(); } }, t)))));
+  const close = veil(el("div", { class: "box" }, el("h2", {}, title), [].concat(text).map(t => t instanceof Node ? t : el("p", {}, t)), el("div", { class: "row" }, buttons.map(([t, run, id], i) => el("button", { class: i ? "btn sub" : "btn", type: "button", id, onclick: () => { close(); run?.(); } }, t)))));
 }
 // 結末は語らず、後日のMacに届いたメールで見せる
 const kinds = e => ["part", "full"].filter(k => e[k]);
@@ -532,7 +532,7 @@ function sysMenu(open) { const b = $("#sys"); if (!b) return; b.setAttribute("ar
 function bar() {
   const item = (t, id, run) => el("button", { type: "button", id, onclick: () => { sysMenu(false); run(); } }, t);
   return el("div", { class: "bar" }, el("div", { class: "sys" }, el("button", { type: "button", id: "sys", "aria-expanded": "false", onclick: e => sysMenu(e.currentTarget.getAttribute("aria-expanded") !== "true") }, story.machine),
-    el("div", { hidden: true }, item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), canTell() ? item(story.truth.button + "…", "truth-menu", askTruth) : null, item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
+    el("div", { hidden: true }, item("バージョン情報…", "version", () => dialog("バージョン情報", el("dl", { class: "ver" }, versionRows().map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))), [["閉じる"]])), item("スリープ", "sleep", lock), ai ? item("返信の設定…", "ai", askAI) : null, item("前の状態に戻す…", "restore", restore), canTell() ? item(story.truth.button + "…", "truth-menu", askTruth) : null, item("システム終了…", "leave", shutDown))), el("b", { id: "front" }), el("span", { class: "sp" }), el("span", { id: "clock" }, clock()));
 }
 function desktop() {
   playing = true; tabs = {}; tab = "mail"; tabs.mail = [{ kind: "mail" }]; person = null; wins = {}; S = L.upgrade(story, S); S.wall ??= Date.now(); const open = S.open ?? [];
