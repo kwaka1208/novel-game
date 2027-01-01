@@ -250,6 +250,6 @@ function fit() { const h = visualViewport?.height ?? innerHeight; document.docum
 addEventListener("resize", fit); visualViewport?.addEventListener("resize", fit);
 fit(); let old = store(KEY);
 // 試作（水曜まで）を終えた記録は、木曜から続けられるようにする
-if (old?.over && !old.end) old = old.out ? null : { ...fresh(), ...old, over: false, scene: "thu", apps: [...old.apps.filter(a => a !== "phone"), "phone"] };
+if (old?.over && !old.end) old = old.out ? null : { ...fresh(), ...old, over: false, scene: "thu", flags: { "seen:refuse": true, "seen:start": true, "seen:card": true, "seen:mom": true }, apps: [...old.apps.filter(a => a !== "phone"), "phone"] };
 if (old) old = { ...fresh(), ...old, th: { ...fresh().th, ...old.th } };
 if (old?.over) { S = old; after(); } else if (old && old.scene !== "noon") resume(old); else intro();
