@@ -1,12 +1,12 @@
 // 物語の時間で進む電話の土台。「ミオのスマホ」と「後任」が使う（現実の時間で進む「代替機」は phone.js）
 // 時計、通知、会話、地図、検索、ロック画面をここに置き、作品ごとの違いは setup に渡す C で決める。物語の文は、ここには書かない
-import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover, buzz, shudder } from "./parts.js";
+import { $, el, btn, svg, I, tile, face, mins, hhmm, store, uncover, buzz, shudder, GEAR, versionRows } from "./parts.js";
 
 const app = $("#app"), BASE = document.body.dataset.story, WEEK = "日月火水木金土";
 // 作品の設定。KEY 記録の名前、cls 見た目の名前、month [年, 月（0から）]、PEOPLE、PAGES、TOWN、INTRO、APPS、grid() と dock と badges ホームのアプリ、first 行き先のない通知が開くアプリ、
 // fresh() 新しい記録、play(G) 場面を順に進める、choose(id, c) 言葉を選んだとき、link(l) 会話の中のボタン。hold は、読み終えるまで次の日や場面へ進めない印。S.watch は [名前, ようす]。地図で、自分ではなくほかの人の点を見ているとき。ほかは任意
 let C, S, phone, scr, T = 0, last = 0, touched = 0, start = 0, comp = null, waiters = [], sound = true, playing = false, bannerAt = -1e9;
-const icon = k => tile(C.APPS[k]);
+const icon = k => tile(k === "set" ? GEAR : C.APPS[k]);
 const dayName = d => { const x = new Date(Date.UTC(...C.month, d)); return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${WEEK[x.getUTCDay()]}）`; }; // 日は「その月の何日目か」で持つ
 // 前からのやり取りを、会話の記録の形にする
 const threads = H => Object.fromEntries(Object.entries(H).map(([k, ms]) => [k, { msgs: ms.map(([day, t, who, text]) => ({ day, min: mins(t), me: who === "me", who, text, read: true })), seen: ms.length, choices: [] }]));
@@ -88,8 +88,8 @@ function render(to) {
   if (f) $(`[data-f="${CSS.escape(f)}"]`, scr)?.focus({ preventScroll: true });
 }
 const unread = id => S.th[id].msgs.length - S.th[id].seen, unreadIn = k => Object.keys(S.th).filter(id => appOf(id) === k).reduce((a, id) => a + unread(id), 0);
-const homeView = () => { const cell = k => { const n = C.badges.includes(k) ? unreadIn(k) : 0; return btn("cell", C.APPS[k][0] + (n ? `、未読${n}件` : ""), () => { S.nav = [{ k }]; render(); }, icon(k), el("span", { class: "nm" }, C.APPS[k][0]), n ? el("i", { class: "badge" }, String(n)) : null); };
-  return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, C.grid().map(cell)), el("div", { class: "dock" }, C.dock.map(cell))]; };
+const homeView = () => { const cell = k => { const n = C.badges.includes(k) ? unreadIn(k) : 0; const name = k === "set" ? GEAR[0] : C.APPS[k][0]; return btn("cell", name + (n ? `、未読${n}件` : ""), () => { S.nav = [{ k }]; render(); }, icon(k), el("span", { class: "nm" }, name), n ? el("i", { class: "badge" }, String(n)) : null); };
+  return [el("div", { class: "h-top" }, el("b", { class: "js-time" }, hhmm(S.min)), el("span", {}, dayName(S.day))), el("div", { class: "grid" }, [...C.grid(), "set"].map(cell)), el("div", { class: "dock" }, C.dock.map(cell))]; };
 
 const HIDES = ".sheet,.alarm,.off", watch = uncover(HIDES, () => render());
 
@@ -128,6 +128,7 @@ const said = m => m.cut ? "送信が取り消されました" : m.text ?? (m.img
 const lastOf = id => S.th[id].msgs.at(-1) ?? { day: S.day, min: S.min, text: "" }; // まだ何も書いていない相手は、いまの時刻に並べる
 const list = k => [bar(C.APPS[k][0]), scroll("list", Object.keys(S.th).filter(id => appOf(id) === k && (S.th[id].msgs.length || S.th[id].choices.length)).sort((a, b) => { const x = lastOf(a), y = lastOf(b); return y.day - x.day || y.min - x.min; }).map(id => { const p = C.PEOPLE[id], m = lastOf(id), n = unread(id); if (C.gone?.(id, m)) return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, "メッセージは消えました"))); return btn("row", null, () => go({ k: "thread", id }), face(p), el("span", { class: "tx" }, el("b", {}, p.name), el("span", {}, said(m))), el("span", { class: "side" }, el("time", {}, m.day === S.day ? hhmm(m.min) : dayName(m.day).slice(0, -3)), n ? el("i", { class: "badge" }, String(n)) : null)); }))];
 VIEWS.talk = () => list("talk");
+VIEWS.set = () => [bar("設定"), scroll("pad", el("small", { class: "cap" }, "このゲームについて"), el("dl", { class: "card-list ver" }, versionRows().map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))))];
 VIEWS.thread = ({ id }) => {
   const p = C.PEOPLE[id], t = S.th[id], rows = []; let prev;
   for (const m of t.msgs) { if (C.gone?.(id, m)) continue;

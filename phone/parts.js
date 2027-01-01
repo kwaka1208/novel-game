@@ -1,4 +1,5 @@
 // 4作品で使う、画面の部品。物語のことは、ここには書かない
+import { VERSION, onClaude } from "../version.js";
 export const $ = (s, r = document) => r.querySelector(s);
 // null と false の属性や中身は、付けない
 export const el = (tag, props = {}, ...kids) => {
@@ -46,3 +47,26 @@ export function shudder(phone) {
   buzz([180, 110, 180]); if (!phone) return;
   phone.classList.remove("buzz"); void phone.offsetWidth; phone.classList.add("buzz"); phone.onanimationend = e => { if (e.target === phone) phone.classList.remove("buzz"); };
 }
+
+// ---- バージョン ----
+export const GEAR = ["設定", "#8b929c", "<circle cx='20' cy='20' r='8' fill='none' stroke='#fff' stroke-width='4.5'/><path d='M20 8v5M20 27v5M8 20h5M27 20h5M11.5 11.500l3.5 3.500M25 25l3.5 3.500M28.5 11.500L25 15M15 25l-3.5 3.5' stroke='#fff' stroke-width='3'/>"];
+// 開いている版が最新かを、サーバーにある version.js と比べて確かめる。結果はこの要素の中に出る
+let shown = null, asked = 0; // 画面を描き直すたびに確かめ直さないように、30秒は同じ要素を使う
+function latest() {
+  if (shown && Date.now() - asked < 30000) return shown;
+  const n = el("span", { class: "latest", role: "status" }), show = (t, b, run) => n.replaceChildren(t, ...b ? [el("button", { type: "button", onclick: run }, b)] : []);
+  const check = async () => {
+    show("確かめています…");
+    try {
+      const r = await fetch(new URL("../version.js", import.meta.url), { cache: "no-store" }), v = r.ok && (await r.text()).match(/VERSION = "(.+?)"/)?.[1]; if (!v) throw Error("version");
+      v === VERSION ? show("最新です") : show(`新しい版（${v}）があります`, "更新する", update);
+    } catch { show("確かめられませんでした", "もう一度", check); }
+  };
+  // ブラウザに残っている古いファイルを取り直してから、開き直す
+  const update = async () => {
+    show("更新しています…"); const own = performance.getEntriesByType("resource").map(e => e.name).filter(u => u.startsWith(location.origin + "/"));
+    await Promise.allSettled([location.href, ...new Set(own)].map(u => fetch(u, { cache: "reload" }))); location.reload();
+  };
+  if (onClaude) show("ページを開き直すと、最新になります"); else check(); asked = Date.now(); return shown = n;
+}
+export const versionRows = () => [["ゲーム", document.title], ["バージョン", VERSION], ["更新", latest()]];
