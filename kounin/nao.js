@@ -150,7 +150,7 @@ export const scenes = {
   // 火曜。12番が来る
   tue: async g => {
     const { S } = g, h = H(S); S.flags.twelve = true; g.think("会社の机の下で、渡された電話が鳴った。だれかが、もう連れてこられたらしい。"); await g.sleep(2, "15:02", "15:09", "会社"); await hq(g, "8番が 代わりを 連れてきた", "12番"); await seeList(g, "12番が追加されました");
-    await hq(g, "あいさつして"); await ask(g, [q("t_8", "8番の人は、もう来ないんですか", "来ない", "代わりを 出したら 抜けられると 思ってた"), q("t_know", "12番の人は、何の仕事か知ってるんですか", "知らない", "知ってたら 来ない")], [c("t_go", "あいさつします")]); g.shut("hq");
+    await hq(g, "あいさつして"); await ask(g, [q("t_8", "8番の人は、もう来ないんですか", "来ない", "代わりを 出したら 抜けられると 8番は 思ってた", "そんな 決まりは ない"), q("t_know", "12番の人は、何の仕事か知ってるんですか", "知らない", "知ってたら 来ない")], [c("t_go", "あいさつします")]); g.shut("hq");
     await write(g, [c("h1", "はじめまして。拓海さんからご紹介いただいた、キノシタと申します。"), c("h2", "はじめまして。キノシタです。急なお願いを受けてくださって、ありがとうございます。")]); await g.wait(2);
     for (const [ids, lead] of [[["time1", "time2"], "学校の時間を、先にうかがってもいいですか。"], [["sew", "nosy"], "何を学ばれているんですか？"], [["fee", "mother", "vague"], "お仕事は、急ぎで探されていたんですか？"]]) { await write(g, [c("lead:" + ids[0], lead)]); await turn(g, h.hello.find(x => ids.includes(x)) ?? ids[0]); }
     S.flags.weak = [h.hello.includes("fee") ? "学費" : null, h.hello.includes("mother") ? "母親" : null].filter(Boolean); const has = S.flags.weak.length > 0; await hq(g, ...(has ? ["いまの 書いておく"] : ["弱い所 まだ聞けてない"])); if (has) await seeList(g, "12番　弱いところ：" + S.flags.weak.join("、"));
